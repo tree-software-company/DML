@@ -1,0 +1,16 @@
+string name = "before";
+private string token = "secret";
+
+for name in ["x", "y"] {
+    string last = name;
+}
+
+for token in ["visible"] {
+    string seen = token;
+}
+
+for item in [1, 2] {
+    number lastItem = item;
+}
+
+string after = name;

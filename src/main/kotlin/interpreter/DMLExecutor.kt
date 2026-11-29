@@ -39,6 +39,8 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
         const val MAX_CALL_DEPTH = 500
         const val MAX_TOTAL_CALLS = 100_000
         const val MAX_IF_DEPTH = 100
+        const val MAX_FOR_DEPTH = 100
+        const val MAX_TOTAL_LOOP_ITERATIONS = 1_000_000
         const val MAX_MODE_NAME_LENGTH = 64
         const val MAX_FILE_SIZE_BYTES = 10L * 1024 * 1024
 
@@ -55,6 +57,7 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
 
     private var callDepth = 0
     private var totalCalls = 0
+    private var totalLoopIterations = 0
 
     constructor() : this(SymbolTable())
 
@@ -193,13 +196,41 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
         statements: List<DMLParser.StatementContext>
     ): Sequence<DMLParser.StatementContext> =
         statements.asSequence().flatMap { statement ->
-            val nested = statement.ifStatement()?.block().orEmpty().asSequence()
-                .flatMap { withNestedStatements(it.statement()) }
+            val blocks = statement.ifStatement()?.block().orEmpty() + listOfNotNull(statement.forStatement()?.block())
+            val nested = blocks.asSequence().flatMap { withNestedStatements(it.statement()) }
             sequenceOf(statement) + nested
         }
 
+    override fun visitForStatement(ctx: DMLParser.ForStatementContext): Any? {
+        if (nestingDepth<DMLParser.ForStatementContext>(ctx) > MAX_FOR_DEPTH) {
+            throw RuntimeException("for loops can be nested at most $MAX_FOR_DEPTH levels deep")
+        }
+        val name = ctx.IDENTIFIER().text
+        val items = loopItems(visit(ctx.expression()))
+        val saved = symbolTable.saveVariable(name)
+        try {
+            for (item in items) {
+                if (++totalLoopIterations > MAX_TOTAL_LOOP_ITERATIONS) {
+                    throw RuntimeException("Maximum number of $MAX_TOTAL_LOOP_ITERATIONS loop iterations per run exceeded")
+                }
+                symbolTable.setVariable(name, item)
+                ctx.block().statement().forEach { visitStatement(it) }
+            }
+        } finally {
+            symbolTable.restoreVariable(saved)
+        }
+        return null
+    }
+
+    private fun loopItems(collection: Any?): List<Any?> =
+        when (collection) {
+            is List<*> -> collection.toList()
+            is Map<*, *> -> collection.entries.map { linkedMapOf("key" to it.key, "value" to it.value) }
+            else -> throw RuntimeException("for can loop only over a list or a map, got ${typeNameOf(collection)}")
+        }
+
     override fun visitIfStatement(ctx: DMLParser.IfStatementContext): Any? {
-        if (ifNestingDepth(ctx) > MAX_IF_DEPTH) {
+        if (nestingDepth<DMLParser.IfStatementContext>(ctx) > MAX_IF_DEPTH) {
             throw RuntimeException("if blocks can be nested at most $MAX_IF_DEPTH levels deep")
         }
         val conditions = ctx.expression()
@@ -212,13 +243,16 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
         return null
     }
 
-    private fun ifNestingDepth(ctx: DMLParser.IfStatementContext): Int =
-        generateSequence<RuleContext>(ctx) { it.parent }
-            .count { it is DMLParser.IfStatementContext }
+    private inline fun <reified T : RuleContext> nestingDepth(ctx: RuleContext): Int =
+        generateSequence(ctx) { it.parent }
+            .count { it is T }
+
+    private fun typeNameOf(value: Any?): String =
+        value?.let { it::class.simpleName } ?: "null"
 
     private fun requireBoolean(value: Any?, subject: String): Boolean =
         value as? Boolean
-            ?: throw RuntimeException("$subject must be a boolean, got ${value?.let { it::class.simpleName } ?: "null"}")
+            ?: throw RuntimeException("$subject must be a boolean, got ${typeNameOf(value)}")
 
     override fun visitOrExpression(ctx: DMLParser.OrExpressionContext): Any? {
         val operands = ctx.andExpression()
@@ -790,6 +824,7 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
             ctx.durationDeclaration() != null -> visitDurationDeclaration(ctx.durationDeclaration())
             ctx.defaultDeclaration() != null -> visitDefaultDeclaration(ctx.defaultDeclaration())
             ctx.ifStatement() != null -> visitIfStatement(ctx.ifStatement())
+            ctx.forStatement() != null -> visitForStatement(ctx.forStatement())
             else -> null
         }
     }

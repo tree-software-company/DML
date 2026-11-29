@@ -1,0 +1,6 @@
+function f() {
+    for item in [1] {
+        import "loop-lib.dml";
+    }
+    return 1;
+}

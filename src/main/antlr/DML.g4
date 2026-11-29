@@ -29,6 +29,11 @@ statement
     | durationDeclaration
     | defaultDeclaration
     | ifStatement
+    | forStatement
+    ;
+
+forStatement
+    : 'for' IDENTIFIER 'in' expression block
     ;
 
 ifStatement

@@ -1,0 +1,5 @@
+list hosts = ["a.tree", "b.tree"];
+
+for host in hosts {
+    print("ping " + host);
+}

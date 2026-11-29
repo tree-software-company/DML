@@ -1,0 +1,13 @@
+list nothing = [];
+map none = {};
+
+for item in nothing {
+    string never = "x";
+    import "missing.dml";
+}
+
+for entry in none {
+    string neverEither = "x";
+}
+
+string status = "done";

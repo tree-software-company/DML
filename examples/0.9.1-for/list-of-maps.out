@@ -1,0 +1,2 @@
+users = [{name=Ala, role=admin}, {name=Ola, role=user}]
+admins = Ala

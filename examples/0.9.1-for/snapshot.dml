@@ -1,0 +1,7 @@
+list items = [1, 2, 3];
+number runs = 0;
+
+for item in items {
+    list items = [1, 2, 3, 4, 5, 6];
+    number runs = runs + 1;
+}

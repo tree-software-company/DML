@@ -1,0 +1,7 @@
+list regions = ["eu", "us"];
+
+mode prod {
+    for region in regions {
+        string lastRegion = region;
+    }
+}

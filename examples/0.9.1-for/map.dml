@@ -1,0 +1,7 @@
+map ports = { "web": 80, "api": 8080 };
+number total = 0;
+
+for entry in ports {
+    print(entry.key + " -> " + entry.value);
+    number total = total + entry.value;
+}

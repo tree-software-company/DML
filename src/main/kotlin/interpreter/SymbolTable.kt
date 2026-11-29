@@ -37,6 +37,25 @@ class SymbolTable {
         return localScopes.lastOrNull()?.containsKey(name) == true || variables.containsKey(name)
     }
 
+    fun saveVariable(name: String): SavedVariable {
+        val scope = localScopes.lastOrNull() ?: variables
+        return SavedVariable(name, scope.containsKey(name), scope[name], privateVariables.contains(name))
+    }
+
+    fun restoreVariable(saved: SavedVariable) {
+        val localScope = localScopes.lastOrNull()
+        if (localScope != null) {
+            if (saved.existed) localScope[saved.name] = saved.value else localScope.remove(saved.name)
+            return
+        }
+        if (!saved.existed) {
+            removeVariable(saved.name)
+            return
+        }
+        variables[saved.name] = saved.value
+        if (saved.wasPrivate) privateVariables.add(saved.name) else privateVariables.remove(saved.name)
+    }
+
     fun removeVariable(name: String) {
         variables.remove(name)
         privateVariables.remove(name)
@@ -60,6 +79,8 @@ class SymbolTable {
         println("Variables: $publicVars")
     }
 }
+
+class SavedVariable(val name: String, val existed: Boolean, val value: Any?, val wasPrivate: Boolean)
 
 enum class DMLType {
     INT,

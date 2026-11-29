@@ -12,6 +12,7 @@ Think of it as a strongly-typed, comment-friendly version of JSON — built for 
 - ✅ Possibility to create class
 - ✅ Possibility to create function (e.g. `function greet(name) { return "Hello, " + name; }`)
 - ✅ Conditions: `if (...) { ... } else if (...) { ... } else { ... }` with `&&`, `||` and `!`
+- ✅ Loops: `for name in names { ... }` over lists and maps
 - ✅ Default value for undefined variables (e.g. `default = "don't define";`)
 - ✅ Arithmetic operations (e.g. `number age = 20 + 5`)
 - ✅ Function: `now()` with pssibility to add and subtraction dates `d` - day; `h` - hour;`m` - minutes (e.g. `date tomorrow = now("+1d");`)
@@ -215,6 +216,50 @@ debug = false
 - Limits: `if` blocks can be nested at most 100 levels deep.
 - `if`, `else`, `true` and `false` are reserved words, so they can no longer be used as variable, function, class or instance names. Longer names such as `ifEnabled` or `trueValue` are fine.
 - `true` and `false` are now always boolean values. Before, `boolean on = true;` gave `null`, and after `default` it gave the default value.
+
+## 🔁 Loops (for)
+
+`for` runs a block once for every element of a list or every entry of a map.
+
+`app.dml`:
+
+```bash
+list names = ["Ala", "Ola", "Ela"];
+
+for name in names {
+    string greeting = "Hello, " + name;
+}
+
+map ports = { "web": 80, "api": 8080 };
+number total = 0;
+
+for entry in ports {
+    number total = total + entry.value;
+}
+```
+
+```bash
+dml -r dml app.dml
+```
+
+Output:
+
+```bash
+names = [Ala, Ola, Ela]
+greeting = Hello, Ela
+ports = {web=80, api=8080}
+total = 8160
+```
+
+- `for NAME in COLLECTION { ... }` takes no parentheses. The braces are required.
+- A list gives its elements in order. A map gives one entry per key, in the order of the map. An entry is a map with the fields `key` and `value`, so the block reads `entry.key` and `entry.value`. Any other value is an error, for example `for can loop only over a list or a map, got String`. An undefined variable is `null` and also an error, unless `default` gives it a list or a map.
+- The collection is computed once, before the first run, so declaring it again inside the block does not change the number of runs. An empty list or map runs the block zero times, and then the block declares nothing and its `import`, `loadEnv`, `print` and `assert` statements do nothing.
+- The block runs in the scope around it, like an `if` block. At the top level its variables are global, so they are printed and exported, can be `private` and stay visible after the loop with the value of the last run. Inside a function they are local to the function. Declaring a variable again from its own value collects results: `number count = count + 1;`.
+- The loop variable (`name`, `entry`) has no type and exists only inside the loop, so it is not printed or exported. A variable with the same name declared before the loop gets back its value, and stays `private` if it was. The type is checked where the value is assigned, so `number age = name;` with a string is a type error.
+- `for` works at the top level, inside a `mode` block, inside a function, inside `if` and inside another `for`. `return` inside a loop ends the function: `function firstOther(words, skip) { for word in words { if (word != skip) { return word; } } return "none"; }`. `return` in a loop outside a function is an error.
+- At the top level and in a `mode` block, the block can use `import`, set `default` and declare functions. An imported file is read only once, however many times the loop runs. A function declared in a block that runs twice fails with `Function 'f' is already declared`. Inside a function, the block follows the function rules: no function declarations, `import` or `default`. The sandbox rules of `import` and `loadEnv` apply unchanged.
+- Limits: loops can be nested at most 100 levels deep, and a single run can make at most 1,000,000 loop runs, counting every loop and every nested loop together. Exceeding a limit stops the program with an error such as `Maximum number of 1000000 loop iterations per run exceeded`.
+- `for` and `in` are reserved words, so they can no longer be used as variable, function, class or instance names. Longer names such as `format` or `index` are fine.
 
 ## 🎯 Default Value
 

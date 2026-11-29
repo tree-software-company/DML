@@ -1,0 +1,5 @@
+list names = ["Ala"];
+
+for name in names {
+    number age = name;
+}

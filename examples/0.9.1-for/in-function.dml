@@ -1,0 +1,23 @@
+string label = "top";
+
+function firstOther(words, skip) {
+    for word in words {
+        string label = "local";
+        if (word != skip) {
+            return word;
+        }
+    }
+    return "none";
+}
+
+function countItems(items) {
+    number n = 0;
+    for item in items {
+        number n = n + 1;
+    }
+    return n;
+}
+
+string found = firstOther(["a", "tree", "dml"], "a");
+string missing = firstOther(["a", "a"], "a");
+number size = countItems([1, 2, 3, 4]);

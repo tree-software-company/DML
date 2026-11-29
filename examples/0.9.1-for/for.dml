@@ -1,0 +1,5 @@
+list names = ["Ala", "Ola", "Ela"];
+
+for name in names {
+    string greeting = "Hello, " + name;
+}

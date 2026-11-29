@@ -1,0 +1,12 @@
+list names = ["Ala", "Ola", "Ela"];
+number count = 0;
+string joined = "";
+
+for name in names {
+    number count = count + 1;
+    if (joined == "") {
+        string joined = name;
+    } else {
+        string joined = joined + ", " + name;
+    }
+}
