@@ -1,0 +1,6 @@
+plain = unknown
+local = local
+inParentheses = local
+host = null
+fallback = localhost
+last = unknown

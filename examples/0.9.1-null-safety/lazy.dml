@@ -1,0 +1,4 @@
+function boom() {
+    return 1 / 0;
+}
+number x = 5 ?? boom();

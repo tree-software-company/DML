@@ -15,6 +15,7 @@ Think of it as a strongly-typed, comment-friendly version of JSON — built for 
 - ✅ Conditions: `if (...) { ... } else if (...) { ... } else { ... }` with `&&`, `||` and `!`
 - ✅ Loops: `for name in names { ... }` over lists and maps
 - ✅ Default value for undefined variables (e.g. `default = "don't define";`)
+- ✅ Null safety: safe access to nested fields (`config?.db?.host`) and a fallback in expressions (`number port = config?.port ?? 8080;`)
 - ✅ Arithmetic operations (e.g. `number age = 20 + 5`)
 - ✅ Function: `now()` with pssibility to add and subtraction dates `d` - day; `h` - hour;`m` - minutes (e.g. `date tomorrow = now("+1d");`), and precisions such as `now("day")`
 - ✅ Date arithmetic: add and subtract dates (e.g. `date nextWeek = now("day") + 7d;`, `number days = end - start;`)
@@ -388,13 +389,62 @@ items = [don't define, b]
 
 - The value can be any expression: `default = "none";`, `default = 0;`, `default = env("FALLBACK", "?");`. It is computed once, when the `default` line runs.
 - The value is type-checked where it is used, so `default = "none";` followed by `number count = missing;` is a type error.
-- Only names that were never declared get the default. A variable declared without a value (`string name;`) stays `null`, a missing map field (`user.age`) is still an error and calling an unknown function is still an error.
+- Only names that were never declared get the default. A variable declared without a value (`string name;`) stays `null`, a missing map field (`user.age`) is still an error (`user?.age` gives `null`, see Null Safety) and calling an unknown function is still an error.
+- A fallback written in an expression wins over `default`: with `default = "unknown";`, `missing ?? "x"` is `x` and `config?.db?.host` is `null` when `config` was never declared. See Null Safety.
 - The file runs from top to bottom: an undefined variable used before `default` is `null`, as without `default`, and a later `default` replaces the earlier one.
 - Without `default` an undefined variable is `null`, as before.
 - Inside a function, parameters, local variables and top-level variables come first; only a name that does not exist anywhere gets the default.
 - `default` is not a variable: it is not printed or exported by `-w json`, `-w yaml`, `-w xml` and the other formats.
 - `default` can be declared at the top level, inside a `mode` block (only the selected mode applies it) or in an imported file (it applies to the rest of the run). A function cannot contain `default`.
 - `default` is a reserved word, so it can no longer be used as a variable, function, class or instance name.
+
+## 🛟 Null Safety
+
+`?.` reads a nested field without failing when something on the way is missing, and `??` gives a fallback when a value is `null`.
+
+`app.dml`:
+
+```bash
+map config = { "db": { "host": "db.local", "user": "admin" }, "debug": true };
+
+string host = config?.db?.host;
+string password = config?.db?.password;
+string region = settings?.cloud?.region;
+number port = config?.db?.port ?? 5432;
+string zone = config?.cloud?.zone ?? "eu-central-1";
+boolean debug = config?.debug ?? false;
+string address = "${config?.db?.host ?? 'localhost'}:${config?.db?.port ?? 5432}";
+```
+
+```bash
+dml -r dml app.dml
+```
+
+Output:
+
+```bash
+config = {db={host=db.local, user=admin}, debug=true}
+host = db.local
+password = null
+region = null
+port = 5432
+zone = eu-central-1
+debug = true
+address = db.local:5432
+```
+
+- `a?.b` is `null` when `a` is `null` or when the map `a` has no field `b`. A plain `a.b` still stops with an error in both cases.
+- Each `?.` protects one step: in `config?.db.host` the plain `.` after a missing `db` is an error (`Cannot access field host because null is not a map`), so write `?.` at every step: `config?.db?.host`.
+- `?.` on a value that is not a map, such as a number or a string, is an error that names the type, never the value: `Cannot access field host with ?. because the value is Int, not a map`.
+- `a ?? b` is `a` when `a` is not `null`, and `b` otherwise. A chain `a ?? b ?? "c"` gives the first value that is not `null`. `false`, `0` and an empty string are values, so `false ?? true` is `false`.
+- The right side of `??` is computed only when it is needed: `5 ?? boom()` never calls `boom()`, and `cached ?? prompt("...")` asks the AI model only when `cached` is `null`.
+- `??` binds weaker than `+`, `-`, `*`, `/` and `%` and stronger than comparisons, `&&` and `||`: `port ?? 80 > 1024` is `(port ?? 80) > 1024` and `a ?? 1 + 2` is `a ?? (1 + 2)`. Use parentheses inside a calculation or a concatenation: `"Hello, " + (guest ?? "guest")` and `(a ?? 1) + (b ?? 2)`. `"Hello, " + guest ?? "guest"` gives `Hello, null`.
+- `!` binds stronger than `??`, so `!flag ?? true` fails with `Operand of ! must be a boolean, got null`. Write `!(flag ?? false)`.
+- A variable that was never declared is `null` for `?.` and `??`. A variable declared without a value (`string name;`), a function that returns nothing and a parameter given an undefined name are `null` too: `name ?? "anonymous"`, `settings()?.port ?? 80`.
+- A fallback written in an expression wins over `default`: with `default = "unknown";`, a never declared name directly before `??` (also in parentheses) or at the start of a `?.` chain counts as `null`, so `missing ?? "local"` is `local` and `config?.db?.host` is `null`. `default` still applies everywhere else, also to the last operand of `??`: `missing ?? alsoMissing` is `unknown`.
+- The result is type-checked where it is used, so `number port = config?.port ?? "none";` is a type error.
+- `?.` and `??` work in every expression: in declarations, in `if` conditions, in `for`, in function bodies and inside `${...}`, where strings use single quotes: `"${host ?? 'localhost'}"`.
+- `null` is written as `null` by `-r dml` and as JSON `null` by `-w json`.
 
 ## 🔐 Configuration Files (.env)
 

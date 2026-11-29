@@ -7,6 +7,7 @@ import kotlin.collections.mutableSetOf
 import org.antlr.v4.runtime.tree.ParseTree
 import org.antlr.v4.runtime.CharStreams
 import org.antlr.v4.runtime.CommonTokenStream
+import org.antlr.v4.runtime.ParserRuleContext
 import org.antlr.v4.runtime.RuleContext
 import org.antlr.v4.runtime.Token
 import parser.DMLBaseVisitor
@@ -575,17 +576,55 @@ class DMLExecutor(
         return result
     }
 
+    override fun visitCoalesceExpression(ctx: DMLParser.CoalesceExpressionContext): Any? {
+        val operands = ctx.additionExpression()
+        for (operand in operands.dropLast(1)) {
+            valueOrMissing(operand)?.let { return it }
+        }
+        return visit(operands.last())
+    }
+
+    private fun valueOrMissing(ctx: ParserRuleContext): Any? =
+        if (undeclaredName(ctx) != null) null else visit(ctx)
+
+    private fun undeclaredName(ctx: ParserRuleContext): String? {
+        var node = ctx
+        while (node !is DMLParser.PrimaryExpressionContext || node.expression() != null) {
+            node = (node as? DMLParser.PrimaryExpressionContext)?.expression()
+                ?: node.takeIf { it.childCount == 1 }?.getChild(0) as? ParserRuleContext
+                ?: return null
+        }
+        val name = node.IDENTIFIER()?.text ?: return null
+        return name.takeIf { node.childCount == 1 && !symbolTable.hasVariable(it) }
+    }
+
     override fun visitPropertyAccessExpression(ctx: DMLParser.PropertyAccessExpressionContext): Any? {
-        var result = visit(ctx.primaryExpression())
-        for (id in ctx.IDENTIFIER()) {
-            if (result is Map<*, *>) {
-                result = result[id.text] ?: error("Field ${id.text} does not exist in map $result")
-            } else {
-                error("Cannot access field ${id.text} because $result is not a map")
-            }
+        val fields = ctx.IDENTIFIER()
+        val isSafeStep = fields.indices.map { ctx.getChild(2 * it + 1).text == "?." }
+        var result = if (isSafeStep.firstOrNull() == true) {
+            valueOrMissing(ctx.primaryExpression())
+        } else {
+            visit(ctx.primaryExpression())
+        }
+        for ((index, id) in fields.withIndex()) {
+            result = if (isSafeStep[index]) safeField(result, id.text) else field(result, id.text)
         }
         return result
     }
+
+    private fun field(value: Any?, name: String): Any? =
+        if (value is Map<*, *>) {
+            value[name] ?: error("Field $name does not exist in map $value")
+        } else {
+            error("Cannot access field $name because $value is not a map")
+        }
+
+    private fun safeField(value: Any?, name: String): Any? =
+        when (value) {
+            null -> null
+            is Map<*, *> -> value[name]
+            else -> error("Cannot access field $name with ?. because the value is ${typeNameOf(value)}, not a map")
+        }
 
     override fun visitListExpression(ctx: DMLParser.ListExpressionContext): List<Any> {
         return ctx.expression()?.map { visit(it) ?: "null" } ?: emptyList()
@@ -611,14 +650,14 @@ class DMLExecutor(
     }
 
     override fun visitComparisonExpression(ctx: DMLParser.ComparisonExpressionContext): Any? {
-        var result = visit(ctx.additionExpression(0))
-        
+        var result = visit(ctx.coalesceExpression(0))
+
         val opNode = ctx.COMPARISON_OPERATOR()
         if (opNode == null) {
             return result
         }
 
-        val right = visit(ctx.additionExpression(1))
+        val right = visit(ctx.coalesceExpression(1))
         val operator = opNode.text
 
         return when (operator) {

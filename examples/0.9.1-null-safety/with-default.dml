@@ -1,0 +1,7 @@
+default = "unknown";
+string plain = missing;
+string local = missing ?? "local";
+string inParentheses = (missing) ?? "local";
+string host = config?.db?.host;
+string fallback = config?.db?.host ?? "localhost";
+string last = missing ?? alsoMissing;

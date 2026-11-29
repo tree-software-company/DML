@@ -1,0 +1,8 @@
+config = {db={host=db.local, user=admin}, debug=true}
+host = db.local
+password = null
+region = null
+port = 5432
+zone = eu-central-1
+debug = true
+address = db.local:5432

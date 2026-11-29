@@ -130,7 +130,11 @@ andExpression
     ;
 
 comparisonExpression
-    : additionExpression (COMPARISON_OPERATOR additionExpression)?
+    : coalesceExpression (COMPARISON_OPERATOR coalesceExpression)?
+    ;
+
+coalesceExpression
+    : additionExpression ('??' additionExpression)*
     ;
 
 additionExpression
@@ -147,7 +151,7 @@ unaryExpression
     ;
 
 propertyAccessExpression
-    : primaryExpression ('.' IDENTIFIER)*
+    : primaryExpression (('.' | '?.') IDENTIFIER)*
     ;
 
 primaryExpression
