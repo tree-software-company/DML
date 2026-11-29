@@ -19,6 +19,7 @@ Think of it as a strongly-typed, comment-friendly version of JSON — built for 
 - ✅ Date arithmetic: add and subtract dates (e.g. `date nextWeek = now("day") + 7d;`, `number days = end - start;`)
 - ✅ Configuration files: `loadEnv(".env")` and `env("KEY")` read values from a `.env` file
 - ✅ Environments: `mode dev { ... }` and `mode prod { ... }` blocks selected with `--mode`
+- ✅ AI: `string answer = prompt("...");` asks a local model (Ollama, LM Studio, llama.cpp) or a cloud service set with `AI_API_URL` and `AI_MODEL`, enabled with `--allow-ai`
 - ✅ Nested structures (e.g. `event.user.name`)
 - ✅ List & Map literals
 - ✅ Type checking with error reporting
@@ -381,6 +382,61 @@ private string apiKey = env("API_KEY");
 - Values are always strings, so `number port = env("PORT")` is a type error. The CLI prints every variable that is not `private`; declare secrets as `private`.
 - `loadEnv` works only when running a file (`dml -r dml file.dml`), not for inline code.
 
+## 🤖 AI (prompt)
+
+A DML program can ask an AI model with `prompt("...")`. DML talks to the model over HTTP with the OpenAI-compatible Chat Completions protocol, so the same code works with a local model (Ollama, LM Studio, llama.cpp: no key, the data stays on your computer) and with any cloud service that offers this protocol.
+
+`app.dml`:
+
+```bash
+AI_API_URL("http://localhost:11434/v1/chat/completions");
+AI_MODEL("llama3.2");
+
+string language = "DML";
+string answer = prompt("Describe " + language + " in one sentence");
+```
+
+```bash
+ollama pull llama3.2
+dml -r dml app.dml --allow-ai
+```
+
+Output (the reply of the model is different on every run):
+
+```bash
+language = DML
+answer = <the reply of the model>
+```
+
+| Server                     | `AI_API_URL`                                    |
+| -------------------------- | ----------------------------------------------- |
+| Ollama                     | `http://localhost:11434/v1/chat/completions`    |
+| LM Studio                  | `http://localhost:1234/v1/chat/completions`     |
+| llama.cpp (`llama-server`) | `http://localhost:8080/v1/chat/completions`     |
+| Cloud service              | `https://HOST/v1/chat/completions` with `AI_API_KEY` |
+
+A cloud service needs a key. Keep it in a `.env` file:
+
+```bash
+loadEnv(".env");
+AI_API_URL("https://api.example.com/v1/chat/completions");
+AI_MODEL("model-name");
+AI_API_KEY(env("AI_KEY"));
+```
+
+- `AI_API_URL(url)` sets the full address of the Chat Completions endpoint. It must use `https://`; plain `http://` is allowed only for `localhost`, `127.0.0.1` and `[::1]`. A user name or password in the URL, a `#fragment` and URLs longer than 2048 characters are rejected.
+- `AI_MODEL(name)` sets the model and is required. The name has 1 to 200 characters: letters, digits and `. _ : / -`.
+- `AI_API_KEY(key)` is optional. The key is sent as `Authorization: Bearer KEY`. Load it with `loadEnv` and `env`; environment variables of the process are not visible to DML programs.
+- The settings are not variables: they are never printed or exported, so the key does not appear in the output of `-r dml`, `-w json` or the other formats. They apply to the rest of the run, also in imported files, `mode` blocks, `if` blocks and functions, and a later call replaces an earlier one.
+- `prompt(text)` sends `text` as one user message and returns the reply as a `string` without leading and trailing whitespace. Build the text with `+`, for example `prompt("Describe " + name)`.
+- The reply is only data. It is never run as DML code, and `-w json`, `-w yaml` and the other formats escape it like any other string.
+- Network access is off by default. `prompt` works only when the command line has `--allow-ai` (`dml -r dml FILE --allow-ai` or `dml -w FORMAT FILE --allow-ai`). Without the flag it fails with `Error: prompt needs network access: run dml with --allow-ai`. Conversions from other formats (`-r json`, `-r yaml`, `-r xml`, `-r plist`) reject the flag, and the `DMLInterpreter` API of the library never connects to the network.
+- `--allow-ai` lets the file send requests to the address in its `AI_API_URL`, so use it only for files you trust.
+- Limits: a prompt has 1 to 10000 characters, a reply up to 1 MiB, a run makes at most 20 `prompt` calls, connecting may take 10 seconds and a whole request 120 seconds. Redirects are not followed.
+- Errors name the problem, never the URL, the key, the prompt or the reply: `AI request failed with HTTP 401`, `AI request timed out after 120 seconds`, `AI request failed: could not connect to the AI server`, `AI response is larger than 1 MiB`, `AI response has an unexpected format`.
+- A model gives a different reply on every run, so a file that calls `prompt` gives a different result every time. Review the values it produces before you rely on them.
+- A function declared in the program with the name `prompt` replaces the built-in one, as with every other built-in function.
+
 ## 🌍 Modes (dev / prod)
 
 A DML file can keep the values of several environments side by side in `mode` blocks. Only the block of the selected mode is executed.
@@ -424,6 +480,7 @@ db = prod.db.server
 | --------------------------- | -------------------------------------- |
 | `dml -r dml FILE`           | Executes and interprets a .dml file    |
 | `dml -r dml FILE --mode NAME` | Executes a .dml file with the `mode NAME` blocks (`-m NAME`) |
+| `dml -r dml FILE --allow-ai` | Executes a .dml file and lets `prompt()` send requests to the AI server |
 | `dml -r json FILE`          | Convert .json file for .dml file       |
 | `dml -r yaml FILE`          | Convert .yaml file for .dml file       |
 | `dml -r xml FILE`           | Convert .xml file for .dml file        |

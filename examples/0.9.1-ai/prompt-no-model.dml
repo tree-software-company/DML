@@ -1,0 +1,2 @@
+AI_API_URL("http://localhost:11434/v1/chat/completions");
+string answer = prompt("Describe DML in one sentence");

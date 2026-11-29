@@ -17,6 +17,7 @@
 -e '<expression>' <file> - Add DML expression to file
 -n <file>                - Create a new DML file with a template
 --mode <name>, -m <name> - Run the mode <name> blocks when executing a .dml file
+--allow-ai               - Let prompt() send requests to the AI server set with AI_API_URL
 -h, --help               - Show this help
 -v, --version            - Show lang version
 -u, update               - Update DML via Homebrew

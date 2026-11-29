@@ -21,8 +21,10 @@ import java.util.concurrent.ExecutionException
 
 class DMLExecutor(
     private val symbolTable: SymbolTable,
-    private val clock: Clock = Clock.systemDefaultZone()
+    private val clock: Clock = Clock.systemDefaultZone(),
+    aiTransport: AiTransport? = null
 ) : DMLBaseVisitor<Any?>() {
+    private val ai = AiClient(aiTransport)
     private val importedFiles = mutableSetOf<String>()
     private var currentDirectory: Path = Paths.get(System.getProperty("user.dir"))
     private var sandboxRoot: Path? = null
@@ -349,6 +351,10 @@ class DMLExecutor(
         return when (name) {
             "loadEnv" -> loadEnv(args)
             "env" -> readEnv(args)
+            "AI_API_URL" -> ai.setUrl(args)
+            "AI_MODEL" -> ai.setModel(args)
+            "AI_API_KEY" -> ai.setKey(args)
+            "prompt" -> ai.prompt(args)
             else -> throw RuntimeException("Function '$name' not found")
         }
     }
