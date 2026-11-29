@@ -1,0 +1,7 @@
+user = {name=Szymon, city=Krakow}
+port = 8080
+host = localhost
+greeting = Witaj, Szymon
+address = http://localhost:8080/api
+nextPort = 8081
+summary = Szymon from Krakow, port 8080

@@ -1,0 +1,18 @@
+function greet(name) {
+    return "Hello, ${name}!";
+}
+
+number port = 8080;
+list tags = ["web", "api"];
+map limits = { "cpu": 2 };
+date start = "2024-01-01";
+
+string call = "${greet('Ala')}";
+string check = "public: ${port > 1000 && port < 9000}";
+string ratio = "${1.5 * 2}";
+string listed = "tags: ${tags}";
+string mapped = "limits: ${limits}";
+string field = "cpu: ${limits.cpu}";
+string nextMonth = "${start + 1mo}";
+string week = "every ${7d}";
+string braces = "${ {'a': 1}.a }";

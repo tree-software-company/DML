@@ -1,0 +1,6 @@
+string name = "Ala";
+string escaped = "\${name}";
+string single = '${name}';
+string price = "cost $5";
+string brace = "a } b {";
+string mixed = "\${name} is ${name}";

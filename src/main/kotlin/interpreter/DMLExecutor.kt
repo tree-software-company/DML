@@ -8,12 +8,14 @@ import org.antlr.v4.runtime.tree.ParseTree
 import org.antlr.v4.runtime.CharStreams
 import org.antlr.v4.runtime.CommonTokenStream
 import org.antlr.v4.runtime.RuleContext
+import org.antlr.v4.runtime.Token
 import parser.DMLBaseVisitor
 import parser.DMLParser
 import parser.DMLLexer
 import java.time.Clock
 import java.time.ZoneId
 import java.time.Duration
+import java.util.IdentityHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -33,6 +35,7 @@ class DMLExecutor(
     private val functions = mutableMapOf<String, DMLParser.FunctionDeclarationContext>()
     private val regexPatterns = mutableMapOf<String, Regex>()
     private val envValues = mutableMapOf<String, String>()
+    private val stringTemplates = IdentityHashMap<Token, List<TemplatePart>>()
     private var activeMode: String? = null
     private var isUndefinedVariableDefaultDeclared = false
     private var undefinedVariableDefault: Any? = null
@@ -394,7 +397,7 @@ class DMLExecutor(
 
     override fun visitPrimaryExpression(ctx: DMLParser.PrimaryExpressionContext): Any? {
         if (ctx.STRING() != null) {
-            return ctx.STRING().text.removeSurrounding("\"").removeSurrounding("'")
+            return stringValue(ctx.STRING().symbol)
         }
         if (ctx.NUMBER() != null) {
             val numText = ctx.NUMBER().text
@@ -434,6 +437,22 @@ class DMLExecutor(
         }
     
         return if (ctx.expression() != null) visit(ctx.expression()) else super.visitPrimaryExpression(ctx)
+    }
+
+    private fun stringValue(token: Token): String {
+        val body = token.text.removeSurrounding("\"").removeSurrounding("'")
+        if (!token.text.startsWith("\"") || !StringInterpolation.containsInterpolation(body)) {
+            return body
+        }
+        val parts = stringTemplates.getOrPut(token) {
+            StringInterpolation.parse(body, token.line, token.charPositionInLine + 2)
+        }
+        return parts.joinToString("") { part ->
+            when (part) {
+                is TemplatePart.Text -> part.value
+                is TemplatePart.Embedded -> visit(part.expression).toString()
+            }
+        }
     }
 
     private fun validateTypeMatch(declaredType: String, value: Any?, name: String) {

@@ -1,0 +1,8 @@
+string app = "tree";
+
+function label(service, port) {
+    return "${app}-${service}:${port}";
+}
+
+string web = label("web", 80);
+string api = label("api", 8080);

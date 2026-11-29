@@ -1,0 +1,6 @@
+name = Ala
+escaped = ${name}
+single = ${name}
+price = cost $5
+brace = a } b {
+mixed = ${name} is Ala

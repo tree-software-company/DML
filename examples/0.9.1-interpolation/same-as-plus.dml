@@ -1,0 +1,16 @@
+string name = "Ala";
+number count = 3;
+number ratio = 1.5;
+list items = [1, 2];
+map user = { "name": "Ala" };
+boolean on = true;
+
+assert "a${name}b" == "a" + name + "b";
+assert "a${count}b" == "a" + count + "b";
+assert "a${ratio}b" == "a" + ratio + "b";
+assert "a${items}b" == "a" + items + "b";
+assert "a${user}b" == "a" + user + "b";
+assert "a${on}b" == "a" + on + "b";
+assert "a${missing}b" == "a" + missing + "b";
+
+string checked = "all equal";

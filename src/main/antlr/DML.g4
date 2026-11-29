@@ -119,6 +119,8 @@ assertStatement
 
 expression: orExpression ;
 
+interpolationExpression: expression EOF ;
+
 orExpression
     : andExpression ('||' andExpression)*
     ;

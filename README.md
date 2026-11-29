@@ -11,6 +11,7 @@ Think of it as a strongly-typed, comment-friendly version of JSON — built for 
 - ✅ Basic types: `string`, `number`, `boolean`, `list`, `map`, `url`, `file`, `char`
 - ✅ Possibility to create class
 - ✅ Possibility to create function (e.g. `function greet(name) { return "Hello, " + name; }`)
+- ✅ String interpolation: `"Witaj, ${user.name}"` instead of `"Witaj, " + user.name`
 - ✅ Conditions: `if (...) { ... } else if (...) { ... } else { ... }` with `&&`, `||` and `!`
 - ✅ Loops: `for name in names { ... }` over lists and maps
 - ✅ Default value for undefined variables (e.g. `default = "don't define";`)
@@ -133,6 +134,51 @@ Variables: {
   message=Welcome, Szymon
 }
 ```
+
+## 🧵 String Interpolation
+
+`${...}` inside a double-quoted string inserts the value of an expression, so configuration files need no manual joining with `+`.
+
+`app.dml`:
+
+```bash
+map user = { "name": "Szymon", "city": "Krakow" };
+number port = 8080;
+string host = "localhost";
+
+string greeting = "Witaj, ${user.name}";
+string address = "http://${host}:${port}/api";
+string nextPort = "${port + 1}";
+string summary = "${user.name} from ${user.city}, port ${port}";
+```
+
+```bash
+dml -r dml app.dml
+```
+
+Output:
+
+```bash
+user = {name=Szymon, city=Krakow}
+port = 8080
+host = localhost
+greeting = Witaj, Szymon
+address = http://localhost:8080/api
+nextPort = 8081
+summary = Szymon from Krakow, port 8080
+```
+
+- `${...}` takes any expression: a variable (`${port}`), a field (`${user.name}`), a calculation (`${port + 1}`), a comparison, a function call (`${greet('Ala')}`), `${env('DB_HOST')}` or a date (`${start + 1mo}`). One string can hold any number of them.
+- A `"` ends the whole string, so strings inside `${...}` use single quotes: `"${greet('Ala')}"`.
+- The value is inserted as text, exactly as `+` joins it with a string: `"a${x}b"` gives the same text as `"a" + x + "b"`. Numbers print as `8080` or `3.0`, lists as `[web, api]`, maps as `{cpu=2}`, offsets as `P7D`.
+- An undefined name is `null`, or the value of `default` when one is declared: `"Hello, ${guest}"` gives `Hello, null`, as `"Hello, " + guest` does.
+- The result is always a `string`, so `number port = "${8080}";` is a type error.
+- Only double-quoted strings are interpolated. A single-quoted string keeps its text: `'${name}'` is `${name}`. In a double-quoted string `\${` keeps the text too: `"\${name}"` is `${name}`. A `$` without `{` and a lone `}` change nothing: `"cost $5"`.
+- Import paths, `regex` patterns, `timezone` names, the argument of `now("...")` and map keys are not interpolated: `import "${name}.dml";` looks for a file named `${name}.dml`.
+- Interpolation reads only the text of the `.dml` file. Values from variables, `env()`, `.env` files and `prompt()` are inserted as they are and never interpolated again, so a `.env` value `${DB_HOST}` stays `${DB_HOST}`. `buildDmlString` and `format` write such values as `\${`.
+- Calls inside `${...}` count towards the function call limits, and `prompt()` inside `${...}` still needs `--allow-ai`.
+- A broken `${` stops the program with an error that gives the line and column of `${`, never the text of the string: `Unclosed ${ in string at line 1, column 27`, `Empty ${} in string at line 1, column 27` or `Invalid expression in ${} at line 1, column 27`.
+- A double-quoted string that already contains `${` is now interpolated. Write `\${` or use single quotes to keep the text.
 
 ## 🧮 Functions
 

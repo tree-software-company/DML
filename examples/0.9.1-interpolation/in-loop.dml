@@ -1,0 +1,12 @@
+list services = ["web", "api"];
+string urls = "";
+
+for service in services {
+    string urls = "${urls}[https://${service}.example.com]";
+}
+
+map ports = { "web": 80, "api": 8080 };
+
+for entry in ports {
+    string last = "${entry.key}=${entry.value}";
+}

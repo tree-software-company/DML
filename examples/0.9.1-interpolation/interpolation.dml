@@ -1,0 +1,8 @@
+map user = { "name": "Szymon", "city": "Krakow" };
+number port = 8080;
+string host = "localhost";
+
+string greeting = "Witaj, ${user.name}";
+string address = "http://${host}:${port}/api";
+string nextPort = "${port + 1}";
+string summary = "${user.name} from ${user.city}, port ${port}";
