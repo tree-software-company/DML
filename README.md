@@ -15,7 +15,8 @@ Think of it as a strongly-typed, comment-friendly version of JSON — built for 
 - ✅ Loops: `for name in names { ... }` over lists and maps
 - ✅ Default value for undefined variables (e.g. `default = "don't define";`)
 - ✅ Arithmetic operations (e.g. `number age = 20 + 5`)
-- ✅ Function: `now()` with pssibility to add and subtraction dates `d` - day; `h` - hour;`m` - minutes (e.g. `date tomorrow = now("+1d");`)
+- ✅ Function: `now()` with pssibility to add and subtraction dates `d` - day; `h` - hour;`m` - minutes (e.g. `date tomorrow = now("+1d");`), and precisions such as `now("day")`
+- ✅ Date arithmetic: add and subtract dates (e.g. `date nextWeek = now("day") + 7d;`, `number days = end - start;`)
 - ✅ Configuration files: `loadEnv(".env")` and `env("KEY")` read values from a `.env` file
 - ✅ Environments: `mode dev { ... }` and `mode prod { ... }` blocks selected with `--mode`
 - ✅ Nested structures (e.g. `event.user.name`)
@@ -260,6 +261,55 @@ total = 8160
 - At the top level and in a `mode` block, the block can use `import`, set `default` and declare functions. An imported file is read only once, however many times the loop runs. A function declared in a block that runs twice fails with `Function 'f' is already declared`. Inside a function, the block follows the function rules: no function declarations, `import` or `default`. The sandbox rules of `import` and `loadEnv` apply unchanged.
 - Limits: loops can be nested at most 100 levels deep, and a single run can make at most 1,000,000 loop runs, counting every loop and every nested loop together. Exceeding a limit stops the program with an error such as `Maximum number of 1000000 loop iterations per run exceeded`.
 - `for` and `in` are reserved words, so they can no longer be used as variable, function, class or instance names. Longer names such as `format` or `index` are fine.
+
+## 📅 Dates
+
+Dates, datetimes and times can be shifted with `+` and `-`, and subtracting two of them gives the time between them.
+
+`dates.dml`:
+
+```bash
+date today = now("day");
+date nextWeek = today + 7d;
+
+date start = "2024-01-01";
+date nextMonth = start + 1mo;
+datetime meeting = "2024-01-01T09:00";
+datetime later = meeting + 90m;
+time closing = "08:00" + 10h;
+number days = "2024-03-01" - start;
+var length = later - meeting;
+```
+
+```bash
+dml -r dml dates.dml
+```
+
+Output (the first two lines show the day you run it):
+
+```bash
+today = 2026-11-29
+nextWeek = 2026-12-06
+start = 2024-01-01
+nextMonth = 2024-02-01
+meeting = 2024-01-01T09:00
+later = 2024-01-01T10:30
+closing = 18:00
+days = 60
+length = PT1H30M
+```
+
+- An offset is a whole number followed by a unit, with no space: `y` (years), `mo` (months), `w` (weeks), `d` (days), `h` (hours), `m` (minutes) and `s` (seconds), for example `7d`, `2w`, `1mo` or `90m`. On its own an offset prints in ISO 8601 form, like a `duration`: `7d` is `P7D` and `90m` is `PT1H30M`. The amount can be at most 999999999.
+- `date + offset` and `date - offset` take `y`, `mo`, `w` and `d`. A date has no time of day, so adding `h`, `m` or `s` is an error: `Cannot add hours, minutes or seconds to a date: use a datetime`.
+- `time + offset` takes `h`, `m` and `s`, and goes round midnight: `"23:30" + 90m` is `01:00`. Days, weeks, months and years are an error for a time.
+- `datetime + offset` takes every unit. A `duration` such as `1:30:00` works as an offset too: `start + service`.
+- The offset can also come first: `7d + start`. `7d - start` is an error.
+- Adding months or years keeps the day when it exists and otherwise uses the last day of the month: `"2024-01-31" + 1mo` is `2024-02-29` and `"2024-02-29" + 1y` is `2025-02-28`.
+- `date - date` is a `number` of days, negative when the first date is earlier: `number days = end - start;`. `datetime - datetime` and `time - time` give a duration such as `PT3H30M`, which can be compared with an offset in `h`, `m` or `s`: `if (end - start > 3h) { ... }`. Subtracting different kinds, for example a date from a datetime, is an error: `Cannot subtract date from datetime: both sides must be the same type`.
+- A `date`, `datetime` or `time` declared from a string keeps the string, and the string works as a date in date arithmetic when it is in ISO 8601 form: `YYYY-MM-DD`, `YYYY-MM-DDTHH:MM[:SS]` or `HH:MM[:SS]`. Two such strings can be subtracted: `"2024-03-01" - start`.
+- `+` with any other string still joins text: `"Due: " + nextWeek` gives `Due: 2024-01-08` and `"Every " + 7d` gives `Every P7D`. A number without a unit is an error: `today + 7` fails with `Cannot add number to date: write the number with a unit, for example 7d`.
+- `now()` gives the current date and time. `now("+1d")`, `now("-2h")` and `now("+30m")` shift it by days, hours or minutes. A precision instead gives the start of the current period: `now("year")` and `now("month")` are the first day of the year and of the month as a `date`, `now("day")` is today as a `date`, and `now("hour")`, `now("minute")` and `now("second")` are the current `datetime` cut to the full hour, minute or second. Any other argument is an error.
+- A result outside the range of dates (years −999999999 to 999999999) stops the program with `Date is out of range`. Error messages name the types, never the values.
 
 ## 🎯 Default Value
 

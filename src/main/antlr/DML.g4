@@ -153,6 +153,7 @@ primaryExpression
     | NUMBER
     | BOOLEAN
     | DURATION
+    | DATE_OFFSET
     | IDENTIFIER ('(' argumentList? ')')?
     | listExpression
     | mapExpression
@@ -175,6 +176,8 @@ modifier: 'private' ;
 TYPE: 'string' | 'number' | 'boolean' | 'list' | 'map' | 'url' | 'file' | 'char' | 'date' | 'datetime' | 'time' ;
 
 DURATION: [0-9]+ ':' [0-9][0-9] ':' [0-9][0-9] ;
+
+DATE_OFFSET: [0-9]+ ('mo' | 'y' | 'w' | 'd' | 'h' | 'm' | 's') ;
 
 BOOLEAN: 'true' | 'false' ;
 

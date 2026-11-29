@@ -1,0 +1,12 @@
+start = 2024-01-01
+end = 2024-03-01
+forward = 60
+backward = -60
+begin = 2024-01-01T09:00
+finish = 2024-01-01T12:30
+worked = PT3H30M
+negative = PT-3H-30M
+overtime = true
+open = 08:00
+close = 16:45
+shift = PT8H45M

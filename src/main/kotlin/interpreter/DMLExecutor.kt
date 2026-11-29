@@ -11,6 +11,7 @@ import org.antlr.v4.runtime.RuleContext
 import parser.DMLBaseVisitor
 import parser.DMLParser
 import parser.DMLLexer
+import java.time.Clock
 import java.time.ZoneId
 import java.time.Duration
 import java.util.concurrent.Executors
@@ -18,7 +19,10 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.ExecutionException
 
-class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>() {
+class DMLExecutor(
+    private val symbolTable: SymbolTable,
+    private val clock: Clock = Clock.systemDefaultZone()
+) : DMLBaseVisitor<Any?>() {
     private val importedFiles = mutableSetOf<String>()
     private var currentDirectory: Path = Paths.get(System.getProperty("user.dir"))
     private var sandboxRoot: Path? = null
@@ -396,6 +400,9 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
         if (ctx.DURATION() != null) {
             return parseDuration(ctx.DURATION().text)
         }
+        if (ctx.DATE_OFFSET() != null) {
+            return Dates.parseOffset(ctx.DATE_OFFSET().text)
+        }
         if (ctx.IDENTIFIER() != null) {
             val name = ctx.IDENTIFIER().text
             
@@ -520,6 +527,7 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
                             result.toInt() + right.toInt()
                         }
                     }
+                    Dates.handlesAddition(result, right) -> Dates.add(result, right)
                     result is String || right is String -> result.toString() + right.toString()
                     else -> error("Invalid addition: $result + $right")
                 }
@@ -531,6 +539,7 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
                             result.toInt() - right.toInt()
                         }
                     }
+                    Dates.handlesSubtraction(result, right) -> Dates.subtract(result, right)
                     else -> error("Invalid subtraction: $result - $right")
                 }
                 else -> error("Unknown operator: $operator")
@@ -568,24 +577,8 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
     }
 
     override fun visitNowFunction(ctx: DMLParser.NowFunctionContext): Any {
-        val offsetArg = ctx.STRING()?.text?.removeSurrounding("\"")?.removeSurrounding("'")
-        var result = java.time.LocalDateTime.now()
-    
-        if (offsetArg != null) {
-            val match = """([+-]\d+)([dhm])""".toRegex().matchEntire(offsetArg)
-                ?: error("Invalid offset format in now(). Use e.g. now(\"+1d\")")
-    
-            val (amountStr, unit) = match.destructured
-            val amount = amountStr.toInt()
-    
-            result = when (unit) {
-                "d" -> result.plusDays(amount.toLong())
-                "h" -> result.plusHours(amount.toLong())
-                "m" -> result.plusMinutes(amount.toLong())
-                else -> error("Unsupported unit '$unit'")
-            }
-        }
-        return result
+        val argument = ctx.STRING()?.text?.removeSurrounding("\"")?.removeSurrounding("'")
+        return Dates.now(clock, argument)
     }
 
     override fun visitExpression(ctx: DMLParser.ExpressionContext): Any? {

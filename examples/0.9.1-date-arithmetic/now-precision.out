@@ -1,0 +1,5 @@
+yearFirst = true
+monthFirst = true
+hourFirst = true
+minuteFirst = true
+dayHasNoTime = true

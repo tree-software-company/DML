@@ -1,0 +1,1 @@
+private date today = now("day"); date bad = today + 7;

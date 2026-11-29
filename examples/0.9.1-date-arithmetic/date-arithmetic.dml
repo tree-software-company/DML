@@ -1,0 +1,15 @@
+date start = "2024-01-01";
+date nextWeek = start + 7d;
+date lastWeek = start - 1w;
+date nextMonth = start + 1mo;
+date nextYear = start + 1y;
+date sameAsNextWeek = 7d + start;
+datetime meeting = "2024-01-01T09:00";
+datetime later = meeting + 90m;
+datetime earlier = meeting - 2h;
+datetime tomorrow = meeting + 1d;
+time opening = "08:00";
+time closing = opening + 10h;
+time lastCall = closing - 30s;
+number days = nextWeek - start;
+var length = later - meeting;

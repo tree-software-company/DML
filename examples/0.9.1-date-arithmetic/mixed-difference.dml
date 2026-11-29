@@ -1,0 +1,3 @@
+date day = "2024-01-01";
+datetime moment = "2024-01-01T10:00";
+var bad = moment - day;

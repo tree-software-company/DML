@@ -1,0 +1,1 @@
+date start = "2024-01-01"; var bad = 7d - start;

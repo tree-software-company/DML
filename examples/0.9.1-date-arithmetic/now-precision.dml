@@ -1,0 +1,11 @@
+private date year = now("year");
+private date month = now("month");
+private date day = now("day");
+private datetime hour = now("hour");
+private datetime minute = now("minute");
+private datetime second = now("second");
+boolean yearFirst = year <= month;
+boolean monthFirst = month <= day;
+boolean hourFirst = hour <= minute;
+boolean minuteFirst = minute <= second;
+boolean dayHasNoTime = day + 1d - day == 1;

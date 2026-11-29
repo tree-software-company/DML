@@ -1,0 +1,12 @@
+date start = "2024-01-01";
+date end = "2024-03-01";
+number forward = end - start;
+number backward = start - end;
+datetime begin = "2024-01-01T09:00";
+datetime finish = "2024-01-01T12:30";
+var worked = finish - begin;
+var negative = begin - finish;
+boolean overtime = worked > 3h;
+time open = "08:00";
+time close = "16:45";
+var shift = close - open;

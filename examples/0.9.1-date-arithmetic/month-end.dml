@@ -1,0 +1,5 @@
+date endOfJanuary = "2024-01-31";
+date endOfFebruary = endOfJanuary + 1mo;
+date leapDay = "2024-02-29";
+date nextYear = leapDay + 1y;
+date previousMonth = "2024-03-31" - 1mo;

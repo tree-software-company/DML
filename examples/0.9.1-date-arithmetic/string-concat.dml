@@ -1,0 +1,6 @@
+date start = "2024-01-01";
+date due = start + 14d;
+string label = "Due: " + due;
+string every = "Every " + 7d;
+var week = 2w;
+var minutes = 90m;
