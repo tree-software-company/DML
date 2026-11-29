@@ -1,0 +1,11 @@
+string env = "test";
+
+if (env == "prod") {
+    string db = "prod.db.server";
+} else {
+    string db = "localhost";
+}
+
+if (env == "prod") {
+    string cache = "redis";
+}

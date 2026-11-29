@@ -1,0 +1,12 @@
+string env = "prod";
+number replicas = 3;
+
+if (env == "prod" && replicas > 1) {
+    string db = "prod.db.server";
+} else if (env == "staging") {
+    string db = "staging.db.server";
+} else {
+    string db = "localhost";
+}
+
+boolean debug = !(env == "prod");

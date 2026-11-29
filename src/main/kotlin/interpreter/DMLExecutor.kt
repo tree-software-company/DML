@@ -7,6 +7,7 @@ import kotlin.collections.mutableSetOf
 import org.antlr.v4.runtime.tree.ParseTree
 import org.antlr.v4.runtime.CharStreams
 import org.antlr.v4.runtime.CommonTokenStream
+import org.antlr.v4.runtime.RuleContext
 import parser.DMLBaseVisitor
 import parser.DMLParser
 import parser.DMLLexer
@@ -37,6 +38,7 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
         const val MAX_INPUT_LENGTH = 10_000
         const val MAX_CALL_DEPTH = 500
         const val MAX_TOTAL_CALLS = 100_000
+        const val MAX_IF_DEPTH = 100
         const val MAX_MODE_NAME_LENGTH = 64
         const val MAX_FILE_SIZE_BYTES = 10L * 1024 * 1024
 
@@ -172,7 +174,7 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
         if (duplicatedParam != null) {
             throw RuntimeException("Function '$name' declares parameter '$duplicatedParam' more than once")
         }
-        for (statement in ctx.statement()) {
+        for (statement in withNestedStatements(ctx.statement())) {
             if (statement.functionDeclaration() != null) {
                 throw RuntimeException(
                     "Function '$name' cannot declare another function: functions can only be declared at the top level"
@@ -185,6 +187,58 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
                 throw RuntimeException("Function '$name' cannot contain a default declaration")
             }
         }
+    }
+
+    private fun withNestedStatements(
+        statements: List<DMLParser.StatementContext>
+    ): Sequence<DMLParser.StatementContext> =
+        statements.asSequence().flatMap { statement ->
+            val nested = statement.ifStatement()?.block().orEmpty().asSequence()
+                .flatMap { withNestedStatements(it.statement()) }
+            sequenceOf(statement) + nested
+        }
+
+    override fun visitIfStatement(ctx: DMLParser.IfStatementContext): Any? {
+        if (ifNestingDepth(ctx) > MAX_IF_DEPTH) {
+            throw RuntimeException("if blocks can be nested at most $MAX_IF_DEPTH levels deep")
+        }
+        val conditions = ctx.expression()
+        val blocks = ctx.block()
+        val chosenBlock = conditions.indices
+            .firstOrNull { requireBoolean(visit(conditions[it]), "Condition of if") }
+            ?.let { blocks[it] }
+            ?: blocks.getOrNull(conditions.size)
+        chosenBlock?.statement()?.forEach { visitStatement(it) }
+        return null
+    }
+
+    private fun ifNestingDepth(ctx: DMLParser.IfStatementContext): Int =
+        generateSequence<RuleContext>(ctx) { it.parent }
+            .count { it is DMLParser.IfStatementContext }
+
+    private fun requireBoolean(value: Any?, subject: String): Boolean =
+        value as? Boolean
+            ?: throw RuntimeException("$subject must be a boolean, got ${value?.let { it::class.simpleName } ?: "null"}")
+
+    override fun visitOrExpression(ctx: DMLParser.OrExpressionContext): Any? {
+        val operands = ctx.andExpression()
+        if (operands.size == 1) {
+            return visit(operands[0])
+        }
+        return operands.any { requireBoolean(visit(it), "Operand of ||") }
+    }
+
+    override fun visitAndExpression(ctx: DMLParser.AndExpressionContext): Any? {
+        val operands = ctx.comparisonExpression()
+        if (operands.size == 1) {
+            return visit(operands[0])
+        }
+        return operands.all { requireBoolean(visit(it), "Operand of &&") }
+    }
+
+    override fun visitUnaryExpression(ctx: DMLParser.UnaryExpressionContext): Any? {
+        val operand = ctx.unaryExpression() ?: return visit(ctx.propertyAccessExpression())
+        return !requireBoolean(visit(operand), "Operand of !")
     }
 
     override fun visitFunctionCallStatement(ctx: DMLParser.FunctionCallStatementContext): Any? {
@@ -501,7 +555,7 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
     }
 
     override fun visitExpression(ctx: DMLParser.ExpressionContext): Any? {
-        return visit(ctx.comparisonExpression())
+        return visit(ctx.orExpression())
     }
 
     override fun visitComparisonExpression(ctx: DMLParser.ComparisonExpressionContext): Any? {
@@ -531,7 +585,7 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
     }
 
     override fun visitMultiplicationExpression(ctx: DMLParser.MultiplicationExpressionContext): Any? {
-        val expressions = ctx.propertyAccessExpression()
+        val expressions = ctx.unaryExpression()
         var result = visit(expressions[0])
         
         var opIndex = 0
@@ -623,10 +677,9 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
         val lexer = DMLLexer(CharStreams.fromString(content))
         val tokens = CommonTokenStream(lexer)
         val parser = DMLParser(tokens)
-        val tree = parser.file()
 
         try {
-            visit(tree)
+            visit(parser.file())
         } catch (e: StackOverflowError) {
             throw RuntimeException("Stack overflow — expression nesting too deep or infinite recursion in file ${file.name}", e)
         }
@@ -736,6 +789,7 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
             ctx.timezoneDeclaration() != null -> visitTimezoneDeclaration(ctx.timezoneDeclaration())
             ctx.durationDeclaration() != null -> visitDurationDeclaration(ctx.durationDeclaration())
             ctx.defaultDeclaration() != null -> visitDefaultDeclaration(ctx.defaultDeclaration())
+            ctx.ifStatement() != null -> visitIfStatement(ctx.ifStatement())
             else -> null
         }
     }

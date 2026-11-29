@@ -11,6 +11,7 @@ Think of it as a strongly-typed, comment-friendly version of JSON — built for 
 - ✅ Basic types: `string`, `number`, `boolean`, `list`, `map`, `url`, `file`, `char`
 - ✅ Possibility to create class
 - ✅ Possibility to create function (e.g. `function greet(name) { return "Hello, " + name; }`)
+- ✅ Conditions: `if (...) { ... } else if (...) { ... } else { ... }` with `&&`, `||` and `!`
 - ✅ Default value for undefined variables (e.g. `default = "don't define";`)
 - ✅ Arithmetic operations (e.g. `number age = 20 + 5`)
 - ✅ Function: `now()` with pssibility to add and subtraction dates `d` - day; `h` - hour;`m` - minutes (e.g. `date tomorrow = now("+1d");`)
@@ -167,6 +168,53 @@ app = tree
 - Parameters and variables declared inside a function are local: they are not printed or exported, and they never change or remove a top-level variable with the same name. Top-level variables can be read inside a function.
 - Functions are declared at the top level, inside a `mode` block or in an imported file. A function cannot declare another function or contain `import`, each name can be declared only once and a parameter name cannot repeat. A function named `env` or `loadEnv` replaces the built-in function.
 - Limits: calls can be nested at most 500 levels deep and a single run can make at most 100,000 function calls. The JVM stack can stop very deep nesting earlier, at about 350 levels with the default stack size. Exceeding a limit or the stack stops the program with an error.
+
+## 🔀 Conditions (if / else)
+
+`if` runs a block only when its condition is `true`. `else if` and `else` add more branches.
+
+`app.dml`:
+
+```bash
+string env = "prod";
+number replicas = 3;
+
+if (env == "prod" && replicas > 1) {
+    string db = "prod.db.server";
+} else if (env == "staging") {
+    string db = "staging.db.server";
+} else {
+    string db = "localhost";
+}
+
+boolean debug = !(env == "prod");
+```
+
+```bash
+dml -r dml app.dml
+```
+
+Output:
+
+```bash
+env = prod
+replicas = 3
+db = prod.db.server
+debug = false
+```
+
+- `if (condition) { ... }` can be followed by any number of `else if (condition) { ... }` and one `else { ... }`. The braces are required.
+- The condition must be a `boolean`: `true`, `false`, a comparison, a logical expression or a variable holding a boolean. Any other value is an error, for example `Condition of if must be a boolean, got String`. An undefined variable is `null` and also an error, unless `default` gives it a boolean value.
+- The conditions are checked from top to bottom and only the first block whose condition is `true` runs. The conditions after it are not computed. When no condition is `true`, the `else` block runs, if there is one.
+- A block runs in the scope around it, like a `mode` block: at the top level its variables are global, so they are printed and exported, can be `private` and stay visible after the block; inside a function they are local to the function. A block that does not run declares nothing and its `import`, `loadEnv`, `print` and `assert` statements do nothing.
+- `if` works at the top level, inside a `mode` block, inside a function and inside another `if`. `return` inside an `if` ends the function, so a function can stop its own recursion: `function countdown(n) { if (n == 0) { return "done"; } return countdown(n - 1); }`. `return` in an `if` outside a function is an error.
+- At the top level and in a `mode` block, an `if` block can declare functions, use `import` and set `default`, which happens only when the block runs; the sandbox rules of `import` and `loadEnv` apply unchanged. Inside a function, `if` blocks follow the function rules: no function declarations, `import` or `default`.
+- Logical operators: `a && b` is `true` when both sides are `true`, `a || b` when at least one side is, `!a` negates a value. Every operand must be a `boolean`, otherwise the program stops with an error such as `Operand of && must be a boolean, got Int`.
+- Order of operations, from the weakest: `||`, `&&`, comparisons (`==`, `!=`, `<`, `>`, `<=`, `>=`), `+` and `-`, `*`, `/` and `%`, `!`, field access (`user.name`). So `a || b && c` means `a || (b && c)` and `!a == b` means `(!a) == b`; use parentheses for anything else, for example `!(a == b)`.
+- `&&` and `||` stop early: the right side is not computed when the left side already decides the result, so `false && check()` never calls `check()`.
+- Limits: `if` blocks can be nested at most 100 levels deep.
+- `if`, `else`, `true` and `false` are reserved words, so they can no longer be used as variable, function, class or instance names. Longer names such as `ifEnabled` or `trueValue` are fine.
+- `true` and `false` are now always boolean values. Before, `boolean on = true;` gave `null`, and after `default` it gave the default value.
 
 ## 🎯 Default Value
 

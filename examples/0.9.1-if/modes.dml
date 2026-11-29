@@ -1,0 +1,9 @@
+number replicas = 3;
+
+mode prod {
+    if (replicas > 1) {
+        string db = "cluster.prod.db";
+    } else {
+        string db = "single.prod.db";
+    }
+}

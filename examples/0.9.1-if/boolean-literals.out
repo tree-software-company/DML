@@ -1,0 +1,5 @@
+on = true
+off = false
+flags = [true, false]
+stillOn = true
+missingName = fallback

@@ -1,0 +1,15 @@
+string label = "top";
+
+function size(n) {
+    if (n > 10) {
+        string label = "big";
+        return label;
+    } else if (n > 5) {
+        return "medium";
+    }
+    return "small";
+}
+
+string a = size(20);
+string b = size(7);
+string c = size(1);

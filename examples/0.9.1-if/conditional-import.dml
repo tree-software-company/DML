@@ -1,0 +1,9 @@
+boolean useLib = true;
+
+if (useLib) {
+    import "if-lib.dml";
+}
+
+if (!useLib) {
+    import "missing.dml";
+}

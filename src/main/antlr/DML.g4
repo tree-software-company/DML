@@ -28,6 +28,15 @@ statement
     | timezoneDeclaration
     | durationDeclaration
     | defaultDeclaration
+    | ifStatement
+    ;
+
+ifStatement
+    : 'if' '(' expression ')' block ('else' 'if' '(' expression ')' block)* ('else' block)?
+    ;
+
+block
+    : '{' statement* '}'
     ;
 
 defaultDeclaration
@@ -103,7 +112,15 @@ assertStatement
     : 'assert' expression ';'
     ;
 
-expression: comparisonExpression ;
+expression: orExpression ;
+
+orExpression
+    : andExpression ('||' andExpression)*
+    ;
+
+andExpression
+    : comparisonExpression ('&&' comparisonExpression)*
+    ;
 
 comparisonExpression
     : additionExpression (COMPARISON_OPERATOR additionExpression)?
@@ -114,7 +131,12 @@ additionExpression
     ;
 
 multiplicationExpression
-    : propertyAccessExpression (('*' | '/' | '%') propertyAccessExpression)*
+    : unaryExpression (('*' | '/' | '%') unaryExpression)*
+    ;
+
+unaryExpression
+    : '!' unaryExpression
+    | propertyAccessExpression
     ;
 
 propertyAccessExpression
@@ -149,13 +171,13 @@ TYPE: 'string' | 'number' | 'boolean' | 'list' | 'map' | 'url' | 'file' | 'char'
 
 DURATION: [0-9]+ ':' [0-9][0-9] ':' [0-9][0-9] ;
 
+BOOLEAN: 'true' | 'false' ;
+
 IDENTIFIER: [a-zA-Z_][a-zA-Z0-9_]* ;
 
 STRING: ('"' (~["\r\n] | '\\"')* '"') | ('\'' (~['\r\n] | '\\\'')* '\'') ;
 
 NUMBER: [0-9]+ ('.' [0-9]+)? ;
-
-BOOLEAN: 'true' | 'false' ;
 
 COMPARISON_OPERATOR: '==' | '!=' | '>' | '<' | '>=' | '<=' ;
 

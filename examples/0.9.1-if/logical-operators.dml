@@ -1,0 +1,11 @@
+boolean andTrue = true && true;
+boolean andFalse = true && false;
+boolean orTrue = false || true;
+boolean orFalse = false || false;
+boolean notTrue = !true;
+boolean doubleNot = !!true;
+boolean andBeforeOr = true || false && false;
+boolean grouped = (true || false) && false;
+boolean comparisons = 1 < 2 && 3 > 2;
+boolean negatedComparison = !(1 == 2);
+boolean chain = false || false || true;

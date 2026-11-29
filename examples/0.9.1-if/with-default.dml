@@ -1,0 +1,5 @@
+default = true;
+
+if (featureFlag) {
+    string feature = "on";
+}

@@ -1,0 +1,9 @@
+boolean production = true;
+
+if (production) {
+    function host() { return "prod.db.server"; }
+} else {
+    function host() { return "localhost"; }
+}
+
+string db = host();

@@ -1,0 +1,8 @@
+boolean on = true;
+boolean off = false;
+list flags = [true, false];
+
+default = "fallback";
+
+boolean stillOn = true;
+string missingName = missing;
