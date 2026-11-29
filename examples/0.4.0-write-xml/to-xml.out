@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<variables>
+  <name>Ala</name>
+  <age>3</age>
+  <ratio>1.5</ratio>
+  <tags>
+    <item>1</item>
+    <item>2</item>
+  </tags>
+  <user>
+    <city>Krakow</city>
+  </user>
+</variables>

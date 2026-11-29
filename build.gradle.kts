@@ -23,6 +23,8 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    inputs.dir("examples")
+    systemProperty("dml.recordExamples", (project.findProperty("recordExamples") != null).toString())
 }
 
 kotlin {

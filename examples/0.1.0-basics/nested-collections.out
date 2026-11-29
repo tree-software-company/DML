@@ -1,0 +1,2 @@
+mixed = [1, x, [2, 3], {k=v}]
+config = {db={host=localhost, port=5432}}

@@ -1,0 +1,7 @@
+private date today = now();
+private date tomorrow = now("+1d");
+private datetime earlier = now("-2h");
+private time later = now("+30m");
+boolean tomorrowIsLater = tomorrow > today;
+boolean earlierIsBefore = earlier < today;
+boolean laterIsAfter = later > today;

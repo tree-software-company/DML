@@ -9,7 +9,6 @@
 *.so
 *.dylib
 *.log
-*.dml
 
 *.iml
 .idea/

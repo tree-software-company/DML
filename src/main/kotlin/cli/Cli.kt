@@ -63,7 +63,7 @@ class Cli {
         }
 
         if (args[0] in listOf("-v", "--version", "version")) {
-            println("DML version 0.8.1")
+            println("DML version 0.9.1")
             return
         }
 

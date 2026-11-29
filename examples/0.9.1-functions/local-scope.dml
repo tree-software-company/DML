@@ -1,0 +1,7 @@
+number total = 1;
+function compute() {
+    number total = 99;
+    string note = "local";
+    return total;
+}
+number result = compute();

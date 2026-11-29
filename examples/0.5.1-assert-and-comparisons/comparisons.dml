@@ -1,0 +1,7 @@
+boolean gt = 3 > 2;
+boolean ge = 2 >= 3;
+boolean lt = 1 < 2;
+boolean le = 2 <= 2;
+boolean eq = "a" == "a";
+boolean ne = 1 != 2;
+boolean textOrder = "b" > "a";

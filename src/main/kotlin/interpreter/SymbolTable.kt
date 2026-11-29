@@ -3,8 +3,22 @@ package interpreter
 class SymbolTable {
     private val variables = mutableMapOf<String, Any?>()
     private val privateVariables = mutableSetOf<String>()
+    private val localScopes = ArrayDeque<MutableMap<String, Any?>>()
+
+    fun pushScope() {
+        localScopes.addLast(mutableMapOf())
+    }
+
+    fun popScope() {
+        localScopes.removeLast()
+    }
 
     fun setVariable(name: String, value: Any?, isPrivate: Boolean = false) {
+        val localScope = localScopes.lastOrNull()
+        if (localScope != null) {
+            localScope[name] = value
+            return
+        }
         variables[name] = value
         if (isPrivate) {
             privateVariables.add(name)
@@ -12,11 +26,15 @@ class SymbolTable {
     }
 
     fun getVariable(name: String): Any? {
+        val localScope = localScopes.lastOrNull()
+        if (localScope != null && localScope.containsKey(name)) {
+            return localScope[name]
+        }
         return variables[name]
     }
 
     fun hasVariable(name: String): Boolean {
-        return variables.containsKey(name)
+        return localScopes.lastOrNull()?.containsKey(name) == true || variables.containsKey(name)
     }
 
     fun removeVariable(name: String) {

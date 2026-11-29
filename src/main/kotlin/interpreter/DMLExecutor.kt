@@ -34,6 +34,7 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
         const val MAX_PATTERN_LENGTH = 500
         const val MAX_INPUT_LENGTH = 10_000
         const val MAX_CALL_DEPTH = 500
+        const val MAX_TOTAL_CALLS = 100_000
         const val MAX_MODE_NAME_LENGTH = 64
         const val MAX_FILE_SIZE_BYTES = 10L * 1024 * 1024
 
@@ -49,6 +50,7 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
     }
 
     private var callDepth = 0
+    private var totalCalls = 0
 
     constructor() : this(SymbolTable())
 
@@ -154,8 +156,30 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
 
     override fun visitFunctionDeclaration(ctx: DMLParser.FunctionDeclarationContext): Any? {
         val name = ctx.IDENTIFIER().text
+        validateFunctionDeclaration(name, ctx)
         functions[name] = ctx
         return null
+    }
+
+    private fun validateFunctionDeclaration(name: String, ctx: DMLParser.FunctionDeclarationContext) {
+        if (functions.containsKey(name)) {
+            throw RuntimeException("Function '$name' is already declared")
+        }
+        val params = ctx.parameterList()?.IDENTIFIER()?.map { it.text } ?: emptyList()
+        val duplicatedParam = params.groupingBy { it }.eachCount().entries.firstOrNull { it.value > 1 }?.key
+        if (duplicatedParam != null) {
+            throw RuntimeException("Function '$name' declares parameter '$duplicatedParam' more than once")
+        }
+        for (statement in ctx.statement()) {
+            if (statement.functionDeclaration() != null) {
+                throw RuntimeException(
+                    "Function '$name' cannot declare another function: functions can only be declared at the top level"
+                )
+            }
+            if (statement.importStatement() != null) {
+                throw RuntimeException("Function '$name' cannot contain an import statement")
+            }
+        }
     }
 
     override fun visitFunctionCallStatement(ctx: DMLParser.FunctionCallStatementContext): Any? {
@@ -173,6 +197,9 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
     }
 
     override fun visitReturnStatement(ctx: DMLParser.ReturnStatementContext): Any? {
+        if (callDepth == 0) {
+            throw RuntimeException("return is allowed only inside a function")
+        }
         val value = if (ctx.expression() != null) visit(ctx.expression()) else null
         throw ReturnValue(value)
     }
@@ -185,50 +212,32 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
     }
 
     private fun callFunction(name: String, args: List<Any?>): Any? {
+        val function = functions[name] ?: return callBuiltin(name, args)
         if (callDepth >= MAX_CALL_DEPTH) {
             throw RuntimeException(
                 "Maximum call depth of $MAX_CALL_DEPTH exceeded — possible infinite recursion"
             )
         }
-        val function = functions[name] ?: return callBuiltin(name, args)
+        if (++totalCalls > MAX_TOTAL_CALLS) {
+            throw RuntimeException("Maximum number of $MAX_TOTAL_CALLS function calls per run exceeded")
+        }
+        val params = function.parameterList()?.IDENTIFIER()?.map { it.text } ?: emptyList()
+        if (params.size != args.size) {
+            throw RuntimeException("Function '$name' expects ${params.size} arguments, got ${args.size}")
+        }
+
         callDepth++
+        symbolTable.pushScope()
         try {
-            val params = function.parameterList()?.IDENTIFIER() ?: emptyList()
-            if (params.size != args.size) {
-                throw RuntimeException("Function '$name' expects ${params.size} arguments, got ${args.size}")
+            params.forEachIndexed { index, paramName -> symbolTable.setVariable(paramName, args[index]) }
+            for (statement in function.statement()) {
+                visit(statement)
             }
-
-            val oldValues = mutableMapOf<String, Any?>()
-            for (i in params.indices) {
-                val paramName = params[i].text
-                if (symbolTable.hasVariable(paramName)) {
-                    oldValues[paramName] = symbolTable.getVariable(paramName)
-                }
-                symbolTable.setVariable(paramName, args[i])
-            }
-
-            for (stmt in function.statement()) {
-                visit(stmt)
-            }
-
-            for (i in params.indices) {
-                val paramName = params[i].text
-                if (oldValues.containsKey(paramName)) {
-                    symbolTable.setVariable(paramName, oldValues[paramName])
-                } else {
-                    symbolTable.removeVariable(paramName)
-                }
-            }
-
             return null
         } catch (e: ReturnValue) {
-            val retParams = function.parameterList()?.IDENTIFIER() ?: emptyList()
-            for (i in retParams.indices) {
-                val paramName = retParams[i].text
-                symbolTable.removeVariable(paramName)
-            }
             return e.value
         } finally {
+            symbolTable.popScope()
             callDepth--
         }
     }
@@ -291,8 +300,9 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
         if (ctx.IDENTIFIER() != null) {
             val name = ctx.IDENTIFIER().text
             
-            if (ctx.argumentList() != null) {
-                val args = ctx.argumentList().expression().map { visit(it) }
+            val isCall = ctx.childCount > 1
+            if (isCall) {
+                val args = ctx.argumentList()?.expression()?.map { visit(it) } ?: emptyList()
                 return callFunction(name, args)
             }
             
@@ -716,4 +726,4 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
     }
 }
 
-class ReturnValue(val value: Any?) : Exception()
+class ReturnValue(val value: Any?) : RuntimeException(null, null, false, false)

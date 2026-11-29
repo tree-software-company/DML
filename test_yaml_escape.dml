@@ -1,0 +1,40 @@
+// Test file for YAML key/value escaping security fix
+
+// --- Normal variables (top-level keys, should stay unquoted) ---
+string name = "Alice";
+number port = 8080;
+boolean debug = true;
+
+// --- String values with special chars (should be escaped in output) ---
+string path = "C:\Users\admin\config";
+string quoted = "He said \"hello\" to me";
+
+// --- Lists ---
+list tags = ["go", "dml", "yaml"];
+
+// --- Map with NORMAL keys ---
+map server = {
+    "host": "localhost",
+    "port": 8080
+};
+
+// --- Map with SPECIAL keys (injection test cases) ---
+map injection_test = {
+    "key:with:colons": "should be quoted",
+    "#comment-key": "hash triggers YAML comment",
+    "key with spaces": "spaces need quoting",
+    "&anchor": "YAML anchor character",
+    "*alias": "YAML alias character",
+    "[bracket]": "square brackets",
+    "{brace}": "curly braces",
+    "key|pipe": "pipe char",
+    "key>gt": "greater-than char",
+    "normal_key": "this key needs no quoting"
+};
+
+// --- Map with value containing double quotes and backslashes ---
+map tricky_values = {
+    "greeting": "say \"hi\"",
+    "path": "C:\new\folder",
+    "clean": "no special chars"
+};

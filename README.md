@@ -10,6 +10,7 @@ Think of it as a strongly-typed, comment-friendly version of JSON — built for 
 
 - ✅ Basic types: `string`, `number`, `boolean`, `list`, `map`, `url`, `file`, `char`
 - ✅ Possibility to create class
+- ✅ Possibility to create function (e.g. `function greet(name) { return "Hello, " + name; }`)
 - ✅ Arithmetic operations (e.g. `number age = 20 + 5`)
 - ✅ Function: `now()` with pssibility to add and subtraction dates `d` - day; `h` - hour;`m` - minutes (e.g. `date tomorrow = now("+1d");`)
 - ✅ Configuration files: `loadEnv(".env")` and `env("KEY")` read values from a `.env` file
@@ -128,6 +129,44 @@ Variables: {
 }
 ```
 
+## 🧮 Functions
+
+A function groups statements under a name and returns a value with `return`.
+
+`app.dml`:
+
+```bash
+function greet(name) {
+    return "Hello, " + name;
+}
+
+function appName() {
+    return "tree";
+}
+
+string message = greet("Szymon");
+string app = appName();
+```
+
+```bash
+dml -r dml app.dml
+```
+
+Output:
+
+```bash
+message = Hello, Szymon
+app = tree
+```
+
+- `function NAME(a, b) { ... }` declares a function with any number of parameters. Parameters have no type; the value a function returns is type-checked where it is assigned, so `number count = greet("Szymon")` is a type error.
+- `return value;` ends the function and returns `value`. A function without `return` returns no value. `return` outside a function is an error.
+- A function can be called in an expression (`string message = greet("Szymon");`) or as a statement (`greet("Szymon");`), and it can call other functions.
+- The file runs from top to bottom, so a function has to be declared before the first call.
+- Parameters and variables declared inside a function are local: they are not printed or exported, and they never change or remove a top-level variable with the same name. Top-level variables can be read inside a function.
+- Functions are declared at the top level, inside a `mode` block or in an imported file. A function cannot declare another function or contain `import`, each name can be declared only once and a parameter name cannot repeat. A function named `env` or `loadEnv` replaces the built-in function.
+- Limits: calls can be nested at most 500 levels deep and a single run can make at most 100,000 function calls. The JVM stack can stop very deep nesting earlier, at about 350 levels with the default stack size. Exceeding a limit or the stack stops the program with an error.
+
 ## 🔐 Configuration Files (.env)
 
 A DML program can read values from a `.env` file that lies in the project directory (the directory of the executed `.dml` file or below it).
@@ -231,6 +270,50 @@ This project uses:
 - Java 17
 - ANTLR 4.13
 - Gradle + Shadow plugin
+
+---
+
+## 🧪 Tests
+
+Run every automated test (language, interpreter, security and CLI) with one command:
+
+```bash
+./gradlew test
+```
+
+The command fails when any test fails. The report is written to `build/reports/tests/test/index.html`.
+
+Every feature since 0.1.0 has regression cases in `examples/`, one folder per feature named after the version that introduced it (for example `examples/0.9.1-functions/`). `src/test/kotlin/DMLRegressionTest.kt` runs all of them as part of `./gradlew test`, so a change that breaks an older feature fails the build. To run only the cases:
+
+```bash
+./gradlew test --tests DMLRegressionTest
+```
+
+A case is a pair of files:
+
+- `name.dml` and `name.out`: the program and the exact output of `dml -r dml name.dml`.
+- `name.args` and `name.out`: other command-line arguments, where `{dir}` stands for the folder of the case (for example `-w json {dir}/data.dml`), and their exact output.
+
+Files without a `.out` are support files such as imported files, `.env` files or conversion inputs. To add a case, write the `.dml` or `.args` file and an empty `.out`, record the real output and check it before committing:
+
+```bash
+./gradlew test --tests DMLRegressionTest -PrecordExamples
+```
+
+Every case can also be run by hand. Build the jar and run the main example of a feature:
+
+```bash
+./gradlew shadowJar
+java -jar build/libs/DML-all.jar -r dml examples/0.9.1-functions/functions.dml
+```
+
+Output:
+
+```bash
+name = Ala
+message = Hello, Szymon
+app = tree
+```
 
 ---
 

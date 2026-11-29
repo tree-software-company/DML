@@ -1,0 +1,5 @@
+number age = 30;
+string name = "Szymon";
+number pi = 3.14;
+string city = "Krakow";
+number score = 100;

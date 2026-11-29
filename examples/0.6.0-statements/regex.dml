@@ -1,0 +1,4 @@
+regex email = "[a-z]+@[a-z]+\\.[a-z]{2,}";
+string address = "ala@tree.pl";
+validate address matches email;
+string after = "ok";

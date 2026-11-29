@@ -1,0 +1,22 @@
+  DML - Data Markup Language
+
+  Commands:
+-r dml <file>            - Read and execute a .dml file
+-r json <file>           - Convert .json to .dml
+-r yaml <file>           - Convert .yaml to .dml
+-r xml <file>            - Convert .xml to .dml
+-r plist <file>          - Convert .plist to .dml
+-r properties <file>     - Convert .properties to .dml
+-w json <file>           - Convert .dml to .json
+-w yaml <file>           - Convert .dml to .yaml
+-w xml <file>            - Convert .dml to .xml
+-w plist <file>          - Convert .dml to .plist
+-w properties <file>     - Convert .dml to .properties
+-l <file>                - Lint .dml file
+-f <file>                - Format .dml file
+-e '<expression>' <file> - Add DML expression to file
+-n <file>                - Create a new DML file with a template
+--mode <name>, -m <name> - Run the mode <name> blocks when executing a .dml file
+-h, --help               - Show this help
+-v, --version            - Show lang version
+-u, update               - Update DML via Homebrew

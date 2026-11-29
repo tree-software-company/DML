@@ -1,0 +1,6 @@
+name = Ala
+age = 3
+yes = true
+no = false
+tags = [a, b]
+user = {city=Krakow}

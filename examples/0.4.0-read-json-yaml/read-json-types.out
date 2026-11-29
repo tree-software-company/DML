@@ -1,0 +1,7 @@
+i = 1
+d = 1.5
+s = x
+b = true
+n = null
+l = [1, a]
+m = {k=v}

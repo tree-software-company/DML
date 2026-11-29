@@ -1,0 +1,2 @@
+number age = 27;
+assert age < 0;

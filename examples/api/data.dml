@@ -1,0 +1,4 @@
+string name = "Ala";
+number age = 3;
+list tags = [1, 2];
+map user = { "city": "Krakow" };

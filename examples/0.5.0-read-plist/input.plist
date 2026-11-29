@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<plist version="1.0">
+<dict>
+  <key>name</key><string>Ala</string>
+  <key>age</key><integer>3</integer>
+  <key>yes</key><true/>
+  <key>no</key><false/>
+  <key>tags</key><array><string>a</string><string>b</string></array>
+  <key>user</key><dict><key>city</key><string>Krakow</string></dict>
+</dict>
+</plist>

@@ -1,0 +1,1 @@
+-w json {dir}/modes.dml --mode=prod

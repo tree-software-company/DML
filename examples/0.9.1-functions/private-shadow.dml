@@ -1,0 +1,3 @@
+private string token = "secret";
+function echo(token) { return token; }
+string shown = echo("public");

@@ -1,0 +1,4 @@
+number intDivision = 7 / 2;
+number decimalDivision = 7.0 / 2;
+number remainder = 7 % 3;
+number product = 6 * 7;

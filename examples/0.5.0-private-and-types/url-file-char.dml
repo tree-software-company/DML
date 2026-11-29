@@ -1,0 +1,3 @@
+url site = "https://dml-language.org";
+file config = "app.dml";
+char letter = "x";

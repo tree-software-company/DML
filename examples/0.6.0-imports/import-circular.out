@@ -1,0 +1,1 @@
+Error: Import error in file circular-a.dml: Import error in file circular-b.dml: Circular import detected: {dir}/circular-a.dml -> {dir}/circular-b.dml -> circular-a.dml

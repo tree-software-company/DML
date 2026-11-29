@@ -1,0 +1,2 @@
+string message = greet("Szymon");
+function greet(name) { return "Hello, " + name; }
