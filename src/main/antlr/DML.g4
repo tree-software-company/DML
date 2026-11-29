@@ -27,6 +27,11 @@ statement
     | assertStatement
     | timezoneDeclaration
     | durationDeclaration
+    | defaultDeclaration
+    ;
+
+defaultDeclaration
+    : 'default' '=' expression ';'
     ;
 
 importStatement

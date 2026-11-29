@@ -11,6 +11,7 @@ Think of it as a strongly-typed, comment-friendly version of JSON — built for 
 - ✅ Basic types: `string`, `number`, `boolean`, `list`, `map`, `url`, `file`, `char`
 - ✅ Possibility to create class
 - ✅ Possibility to create function (e.g. `function greet(name) { return "Hello, " + name; }`)
+- ✅ Default value for undefined variables (e.g. `default = "don't define";`)
 - ✅ Arithmetic operations (e.g. `number age = 20 + 5`)
 - ✅ Function: `now()` with pssibility to add and subtraction dates `d` - day; `h` - hour;`m` - minutes (e.g. `date tomorrow = now("+1d");`)
 - ✅ Configuration files: `loadEnv(".env")` and `env("KEY")` read values from a `.env` file
@@ -166,6 +167,44 @@ app = tree
 - Parameters and variables declared inside a function are local: they are not printed or exported, and they never change or remove a top-level variable with the same name. Top-level variables can be read inside a function.
 - Functions are declared at the top level, inside a `mode` block or in an imported file. A function cannot declare another function or contain `import`, each name can be declared only once and a parameter name cannot repeat. A function named `env` or `loadEnv` replaces the built-in function.
 - Limits: calls can be nested at most 500 levels deep and a single run can make at most 100,000 function calls. The JVM stack can stop very deep nesting earlier, at about 350 levels with the default stack size. Exceeding a limit or the stack stops the program with an error.
+
+## 🎯 Default Value
+
+`default = value;` sets the value used in place of a variable that was never declared.
+
+`app.dml`:
+
+```bash
+default = "don't define";
+
+string name = "Ala";
+string city = town;
+string greeting = "Hello, " + guest;
+list items = [first, "b"];
+```
+
+```bash
+dml -r dml app.dml
+```
+
+Output:
+
+```bash
+name = Ala
+city = don't define
+greeting = Hello, don't define
+items = [don't define, b]
+```
+
+- The value can be any expression: `default = "none";`, `default = 0;`, `default = env("FALLBACK", "?");`. It is computed once, when the `default` line runs.
+- The value is type-checked where it is used, so `default = "none";` followed by `number count = missing;` is a type error.
+- Only names that were never declared get the default. A variable declared without a value (`string name;`) stays `null`, a missing map field (`user.age`) is still an error and calling an unknown function is still an error.
+- The file runs from top to bottom: an undefined variable used before `default` is `null`, as without `default`, and a later `default` replaces the earlier one.
+- Without `default` an undefined variable is `null`, as before.
+- Inside a function, parameters, local variables and top-level variables come first; only a name that does not exist anywhere gets the default.
+- `default` is not a variable: it is not printed or exported by `-w json`, `-w yaml`, `-w xml` and the other formats.
+- `default` can be declared at the top level, inside a `mode` block (only the selected mode applies it) or in an imported file (it applies to the rest of the run). A function cannot contain `default`.
+- `default` is a reserved word, so it can no longer be used as a variable, function, class or instance name.
 
 ## 🔐 Configuration Files (.env)
 

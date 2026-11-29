@@ -1,0 +1,5 @@
+default = "don't define";
+string name = "Ala";
+string city = town;
+string greeting = "Hello, " + guest;
+list items = [first, "b"];

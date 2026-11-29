@@ -1,0 +1,3 @@
+default = "unknown";
+map user = { "name": "Ala" };
+string age = user.age;

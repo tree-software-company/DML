@@ -27,6 +27,8 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
     private val regexPatterns = mutableMapOf<String, Regex>()
     private val envValues = mutableMapOf<String, String>()
     private var activeMode: String? = null
+    private var isUndefinedVariableDefaultDeclared = false
+    private var undefinedVariableDefault: Any? = null
 
     companion object {
         private const val REGEX_TIMEOUT_MS = 1000L
@@ -179,6 +181,9 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
             if (statement.importStatement() != null) {
                 throw RuntimeException("Function '$name' cannot contain an import statement")
             }
+            if (statement.defaultDeclaration() != null) {
+                throw RuntimeException("Function '$name' cannot contain a default declaration")
+            }
         }
     }
 
@@ -202,6 +207,12 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
         }
         val value = if (ctx.expression() != null) visit(ctx.expression()) else null
         throw ReturnValue(value)
+    }
+
+    override fun visitDefaultDeclaration(ctx: DMLParser.DefaultDeclarationContext): Any? {
+        undefinedVariableDefault = visit(ctx.expression())
+        isUndefinedVariableDefaultDeclared = true
+        return null
     }
 
     override fun visitVarDeclaration(ctx: DMLParser.VarDeclarationContext): Any? {
@@ -305,7 +316,10 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
                 val args = ctx.argumentList()?.expression()?.map { visit(it) } ?: emptyList()
                 return callFunction(name, args)
             }
-            
+
+            if (isUndefinedVariableDefaultDeclared && !symbolTable.hasVariable(name)) {
+                return undefinedVariableDefault
+            }
             return symbolTable.getVariable(name)
         }
         if (ctx.listExpression() != null) {
@@ -721,6 +735,7 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
             ctx.assertStatement() != null -> visitAssertStatement(ctx.assertStatement())
             ctx.timezoneDeclaration() != null -> visitTimezoneDeclaration(ctx.timezoneDeclaration())
             ctx.durationDeclaration() != null -> visitDurationDeclaration(ctx.durationDeclaration())
+            ctx.defaultDeclaration() != null -> visitDefaultDeclaration(ctx.defaultDeclaration())
             else -> null
         }
     }
