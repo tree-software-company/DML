@@ -1,0 +1,6 @@
+function explode() {
+    return 1 / 0;
+}
+
+boolean safeAnd = false && explode() == 1;
+boolean safeOr = true || explode() == 1;

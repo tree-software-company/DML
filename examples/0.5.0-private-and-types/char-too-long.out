@@ -1,0 +1,1 @@
+Error: Type mismatch: variable 'letter' declared as 'char' but assigned value of type String

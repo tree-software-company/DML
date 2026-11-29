@@ -1,0 +1,9 @@
+number size = 7;
+
+if (size > 10) {
+    string label = "big";
+} else if (size > 5) {
+    string label = "medium";
+} else if (1 / 0 == 1) {
+    string label = "never";
+}

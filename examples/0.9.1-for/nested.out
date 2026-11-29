@@ -1,0 +1,4 @@
+envs = [dev, prod]
+regions = [eu, us]
+deployments = 2
+lastProd = prod-us

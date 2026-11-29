@@ -1,0 +1,6 @@
+function f() {
+    if (true) {
+        import "if-lib.dml";
+    }
+    return 1;
+}

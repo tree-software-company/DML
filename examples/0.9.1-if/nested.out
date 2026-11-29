@@ -1,0 +1,4 @@
+env = prod
+region = eu
+db = eu.prod.db
+monitored = true

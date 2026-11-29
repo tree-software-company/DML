@@ -1,0 +1,12 @@
+list envs = ["dev", "prod"];
+list regions = ["eu", "us"];
+number deployments = 0;
+
+for env in envs {
+    for region in regions {
+        if (env == "prod") {
+            number deployments = deployments + 1;
+            string lastProd = env + "-" + region;
+        }
+    }
+}

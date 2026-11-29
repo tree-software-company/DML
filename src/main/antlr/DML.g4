@@ -27,6 +27,25 @@ statement
     | assertStatement
     | timezoneDeclaration
     | durationDeclaration
+    | defaultDeclaration
+    | ifStatement
+    | forStatement
+    ;
+
+forStatement
+    : 'for' IDENTIFIER 'in' expression block
+    ;
+
+ifStatement
+    : 'if' '(' expression ')' block ('else' 'if' '(' expression ')' block)* ('else' block)?
+    ;
+
+block
+    : '{' statement* '}'
+    ;
+
+defaultDeclaration
+    : 'default' '=' expression ';'
     ;
 
 importStatement
@@ -98,10 +117,24 @@ assertStatement
     : 'assert' expression ';'
     ;
 
-expression: comparisonExpression ;
+expression: orExpression ;
+
+interpolationExpression: expression EOF ;
+
+orExpression
+    : andExpression ('||' andExpression)*
+    ;
+
+andExpression
+    : comparisonExpression ('&&' comparisonExpression)*
+    ;
 
 comparisonExpression
-    : additionExpression (COMPARISON_OPERATOR additionExpression)?
+    : coalesceExpression (COMPARISON_OPERATOR coalesceExpression)?
+    ;
+
+coalesceExpression
+    : additionExpression ('??' additionExpression)*
     ;
 
 additionExpression
@@ -109,11 +142,16 @@ additionExpression
     ;
 
 multiplicationExpression
-    : propertyAccessExpression (('*' | '/' | '%') propertyAccessExpression)*
+    : unaryExpression (('*' | '/' | '%') unaryExpression)*
+    ;
+
+unaryExpression
+    : '!' unaryExpression
+    | propertyAccessExpression
     ;
 
 propertyAccessExpression
-    : primaryExpression ('.' IDENTIFIER)*
+    : primaryExpression (('.' | '?.') IDENTIFIER)*
     ;
 
 primaryExpression
@@ -121,6 +159,7 @@ primaryExpression
     | NUMBER
     | BOOLEAN
     | DURATION
+    | DATE_OFFSET
     | IDENTIFIER ('(' argumentList? ')')?
     | listExpression
     | mapExpression
@@ -144,13 +183,15 @@ TYPE: 'string' | 'number' | 'boolean' | 'list' | 'map' | 'url' | 'file' | 'char'
 
 DURATION: [0-9]+ ':' [0-9][0-9] ':' [0-9][0-9] ;
 
+DATE_OFFSET: [0-9]+ ('mo' | 'y' | 'w' | 'd' | 'h' | 'm' | 's') ;
+
+BOOLEAN: 'true' | 'false' ;
+
 IDENTIFIER: [a-zA-Z_][a-zA-Z0-9_]* ;
 
 STRING: ('"' (~["\r\n] | '\\"')* '"') | ('\'' (~['\r\n] | '\\\'')* '\'') ;
 
 NUMBER: [0-9]+ ('.' [0-9]+)? ;
-
-BOOLEAN: 'true' | 'false' ;
 
 COMPARISON_OPERATOR: '==' | '!=' | '>' | '<' | '>=' | '<=' ;
 

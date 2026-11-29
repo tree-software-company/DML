@@ -1,0 +1,3 @@
+string prefix = "Hi, ";
+function greet(name) { return prefix + name; }
+string message = greet("Ala");

@@ -1,0 +1,7 @@
+mode dev {
+    function host() { return "localhost"; }
+}
+mode prod {
+    function host() { return "prod.db.server"; }
+}
+string db = host();

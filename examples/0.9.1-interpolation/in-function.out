@@ -1,0 +1,3 @@
+app = tree
+web = tree-web:80
+api = tree-api:8080

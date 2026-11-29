@@ -1,0 +1,1 @@
+date start = "2024-01-01"; date bad = start + 999999999y;

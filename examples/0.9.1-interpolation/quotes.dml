@@ -1,0 +1,3 @@
+string phrase = 'say "hi"';
+string name = "Ala";
+string message = "${name}: ${phrase}";

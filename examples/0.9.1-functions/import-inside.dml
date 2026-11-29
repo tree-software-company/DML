@@ -1,0 +1,1 @@
+function load() { import "greetings-lib.dml"; return 1; }

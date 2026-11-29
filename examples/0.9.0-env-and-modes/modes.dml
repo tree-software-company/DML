@@ -1,0 +1,9 @@
+string app = "tree";
+
+mode dev {
+    string db = "localhost";
+}
+
+mode prod {
+    string db = "prod.db.server";
+}

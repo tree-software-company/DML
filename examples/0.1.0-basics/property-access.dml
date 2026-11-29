@@ -1,0 +1,3 @@
+map user = { "name": "Szymon", "address": { "city": "Krakow" } };
+string city = user.address.city;
+string message = "Welcome, " + user.name;

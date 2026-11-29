@@ -1,0 +1,19 @@
+// test_redos_security.dml — weryfikacja ochrony przed ReDoS
+
+// 1. Legalny wzorzec email — powinien przejść
+regex emailPattern = "[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-z]{2,}";
+string validEmail = "user@example.com";
+validate validEmail matches emailPattern;
+print( "OK: email validation passed" );
+
+// 2. Legalny wzorzec cyfr — powinien przejść
+regex digitsOnly = "[0-9]+";
+string phoneNumber = "123456789";
+validate phoneNumber matches digitsOnly;
+print( "OK: digits validation passed" );
+
+// 3. Legalny wzorzec zip code — powinien przejść
+regex zipCode = "[0-9]{2}-[0-9]{3}";
+string polish_zip = "00-001";
+validate polish_zip matches zipCode;
+print( "OK: zip code validation passed" );

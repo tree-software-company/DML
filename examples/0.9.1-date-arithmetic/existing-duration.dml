@@ -1,0 +1,4 @@
+duration service = 1:30:00;
+datetime start = "2024-01-01T10:00";
+datetime end = start + service;
+datetime before = start - service;

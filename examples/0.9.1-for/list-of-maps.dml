@@ -1,0 +1,8 @@
+list users = [{ "name": "Ala", "role": "admin" }, { "name": "Ola", "role": "user" }];
+string admins = "";
+
+for user in users {
+    if (user.role == "admin") {
+        string admins = admins + user.name;
+    }
+}

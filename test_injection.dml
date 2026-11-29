@@ -1,0 +1,3 @@
+string simple = "normalna wartosc bez znakow specjalnych";
+number age = 30;
+string key_with_backslash = "sciezka C:\Users\admin";

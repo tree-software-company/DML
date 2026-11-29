@@ -1,0 +1,4 @@
+private date today = now("day");
+private date nextWeek = today + 7d;
+number gap = nextWeek - today;
+boolean later = nextWeek > today;

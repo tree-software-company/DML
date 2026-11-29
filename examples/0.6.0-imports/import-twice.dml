@@ -1,0 +1,3 @@
+import "lib.dml";
+string shared = "changed";
+import "lib.dml";

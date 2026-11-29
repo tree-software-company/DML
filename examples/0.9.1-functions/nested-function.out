@@ -1,0 +1,1 @@
+Error: Function 'outer' cannot declare another function: functions can only be declared at the top level

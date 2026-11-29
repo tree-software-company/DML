@@ -1,0 +1,3 @@
+function log(value) { print("log: " + value); }
+log("started");
+string status = "ok";

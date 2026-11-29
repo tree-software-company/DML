@@ -7,17 +7,27 @@ import kotlin.collections.mutableSetOf
 import org.antlr.v4.runtime.tree.ParseTree
 import org.antlr.v4.runtime.CharStreams
 import org.antlr.v4.runtime.CommonTokenStream
+import org.antlr.v4.runtime.ParserRuleContext
+import org.antlr.v4.runtime.RuleContext
+import org.antlr.v4.runtime.Token
 import parser.DMLBaseVisitor
 import parser.DMLParser
 import parser.DMLLexer
+import java.time.Clock
 import java.time.ZoneId
 import java.time.Duration
+import java.util.IdentityHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.ExecutionException
 
-class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>() {
+class DMLExecutor(
+    private val symbolTable: SymbolTable,
+    private val clock: Clock = Clock.systemDefaultZone(),
+    aiTransport: AiTransport? = null
+) : DMLBaseVisitor<Any?>() {
+    private val ai = AiClient(aiTransport)
     private val importedFiles = mutableSetOf<String>()
     private var currentDirectory: Path = Paths.get(System.getProperty("user.dir"))
     private var sandboxRoot: Path? = null
@@ -26,7 +36,10 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
     private val functions = mutableMapOf<String, DMLParser.FunctionDeclarationContext>()
     private val regexPatterns = mutableMapOf<String, Regex>()
     private val envValues = mutableMapOf<String, String>()
+    private val stringTemplates = IdentityHashMap<Token, List<TemplatePart>>()
     private var activeMode: String? = null
+    private var isUndefinedVariableDefaultDeclared = false
+    private var undefinedVariableDefault: Any? = null
 
     companion object {
         private const val REGEX_TIMEOUT_MS = 1000L
@@ -34,6 +47,10 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
         const val MAX_PATTERN_LENGTH = 500
         const val MAX_INPUT_LENGTH = 10_000
         const val MAX_CALL_DEPTH = 500
+        const val MAX_TOTAL_CALLS = 100_000
+        const val MAX_IF_DEPTH = 100
+        const val MAX_FOR_DEPTH = 100
+        const val MAX_TOTAL_LOOP_ITERATIONS = 1_000_000
         const val MAX_MODE_NAME_LENGTH = 64
         const val MAX_FILE_SIZE_BYTES = 10L * 1024 * 1024
 
@@ -49,6 +66,8 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
     }
 
     private var callDepth = 0
+    private var totalCalls = 0
+    private var totalLoopIterations = 0
 
     constructor() : this(SymbolTable())
 
@@ -154,8 +173,116 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
 
     override fun visitFunctionDeclaration(ctx: DMLParser.FunctionDeclarationContext): Any? {
         val name = ctx.IDENTIFIER().text
+        validateFunctionDeclaration(name, ctx)
         functions[name] = ctx
         return null
+    }
+
+    private fun validateFunctionDeclaration(name: String, ctx: DMLParser.FunctionDeclarationContext) {
+        if (functions.containsKey(name)) {
+            throw RuntimeException("Function '$name' is already declared")
+        }
+        val params = ctx.parameterList()?.IDENTIFIER()?.map { it.text } ?: emptyList()
+        val duplicatedParam = params.groupingBy { it }.eachCount().entries.firstOrNull { it.value > 1 }?.key
+        if (duplicatedParam != null) {
+            throw RuntimeException("Function '$name' declares parameter '$duplicatedParam' more than once")
+        }
+        for (statement in withNestedStatements(ctx.statement())) {
+            if (statement.functionDeclaration() != null) {
+                throw RuntimeException(
+                    "Function '$name' cannot declare another function: functions can only be declared at the top level"
+                )
+            }
+            if (statement.importStatement() != null) {
+                throw RuntimeException("Function '$name' cannot contain an import statement")
+            }
+            if (statement.defaultDeclaration() != null) {
+                throw RuntimeException("Function '$name' cannot contain a default declaration")
+            }
+        }
+    }
+
+    private fun withNestedStatements(
+        statements: List<DMLParser.StatementContext>
+    ): Sequence<DMLParser.StatementContext> =
+        statements.asSequence().flatMap { statement ->
+            val blocks = statement.ifStatement()?.block().orEmpty() + listOfNotNull(statement.forStatement()?.block())
+            val nested = blocks.asSequence().flatMap { withNestedStatements(it.statement()) }
+            sequenceOf(statement) + nested
+        }
+
+    override fun visitForStatement(ctx: DMLParser.ForStatementContext): Any? {
+        if (nestingDepth<DMLParser.ForStatementContext>(ctx) > MAX_FOR_DEPTH) {
+            throw RuntimeException("for loops can be nested at most $MAX_FOR_DEPTH levels deep")
+        }
+        val name = ctx.IDENTIFIER().text
+        val items = loopItems(visit(ctx.expression()))
+        val saved = symbolTable.saveVariable(name)
+        try {
+            for (item in items) {
+                if (++totalLoopIterations > MAX_TOTAL_LOOP_ITERATIONS) {
+                    throw RuntimeException("Maximum number of $MAX_TOTAL_LOOP_ITERATIONS loop iterations per run exceeded")
+                }
+                symbolTable.setVariable(name, item)
+                ctx.block().statement().forEach { visitStatement(it) }
+            }
+        } finally {
+            symbolTable.restoreVariable(saved)
+        }
+        return null
+    }
+
+    private fun loopItems(collection: Any?): List<Any?> =
+        when (collection) {
+            is List<*> -> collection.toList()
+            is Map<*, *> -> collection.entries.map { linkedMapOf("key" to it.key, "value" to it.value) }
+            else -> throw RuntimeException("for can loop only over a list or a map, got ${typeNameOf(collection)}")
+        }
+
+    override fun visitIfStatement(ctx: DMLParser.IfStatementContext): Any? {
+        if (nestingDepth<DMLParser.IfStatementContext>(ctx) > MAX_IF_DEPTH) {
+            throw RuntimeException("if blocks can be nested at most $MAX_IF_DEPTH levels deep")
+        }
+        val conditions = ctx.expression()
+        val blocks = ctx.block()
+        val chosenBlock = conditions.indices
+            .firstOrNull { requireBoolean(visit(conditions[it]), "Condition of if") }
+            ?.let { blocks[it] }
+            ?: blocks.getOrNull(conditions.size)
+        chosenBlock?.statement()?.forEach { visitStatement(it) }
+        return null
+    }
+
+    private inline fun <reified T : RuleContext> nestingDepth(ctx: RuleContext): Int =
+        generateSequence(ctx) { it.parent }
+            .count { it is T }
+
+    private fun typeNameOf(value: Any?): String =
+        value?.let { it::class.simpleName } ?: "null"
+
+    private fun requireBoolean(value: Any?, subject: String): Boolean =
+        value as? Boolean
+            ?: throw RuntimeException("$subject must be a boolean, got ${typeNameOf(value)}")
+
+    override fun visitOrExpression(ctx: DMLParser.OrExpressionContext): Any? {
+        val operands = ctx.andExpression()
+        if (operands.size == 1) {
+            return visit(operands[0])
+        }
+        return operands.any { requireBoolean(visit(it), "Operand of ||") }
+    }
+
+    override fun visitAndExpression(ctx: DMLParser.AndExpressionContext): Any? {
+        val operands = ctx.comparisonExpression()
+        if (operands.size == 1) {
+            return visit(operands[0])
+        }
+        return operands.all { requireBoolean(visit(it), "Operand of &&") }
+    }
+
+    override fun visitUnaryExpression(ctx: DMLParser.UnaryExpressionContext): Any? {
+        val operand = ctx.unaryExpression() ?: return visit(ctx.propertyAccessExpression())
+        return !requireBoolean(visit(operand), "Operand of !")
     }
 
     override fun visitFunctionCallStatement(ctx: DMLParser.FunctionCallStatementContext): Any? {
@@ -173,8 +300,17 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
     }
 
     override fun visitReturnStatement(ctx: DMLParser.ReturnStatementContext): Any? {
+        if (callDepth == 0) {
+            throw RuntimeException("return is allowed only inside a function")
+        }
         val value = if (ctx.expression() != null) visit(ctx.expression()) else null
         throw ReturnValue(value)
+    }
+
+    override fun visitDefaultDeclaration(ctx: DMLParser.DefaultDeclarationContext): Any? {
+        undefinedVariableDefault = visit(ctx.expression())
+        isUndefinedVariableDefaultDeclared = true
+        return null
     }
 
     override fun visitVarDeclaration(ctx: DMLParser.VarDeclarationContext): Any? {
@@ -185,50 +321,32 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
     }
 
     private fun callFunction(name: String, args: List<Any?>): Any? {
+        val function = functions[name] ?: return callBuiltin(name, args)
         if (callDepth >= MAX_CALL_DEPTH) {
             throw RuntimeException(
                 "Maximum call depth of $MAX_CALL_DEPTH exceeded — possible infinite recursion"
             )
         }
-        val function = functions[name] ?: return callBuiltin(name, args)
+        if (++totalCalls > MAX_TOTAL_CALLS) {
+            throw RuntimeException("Maximum number of $MAX_TOTAL_CALLS function calls per run exceeded")
+        }
+        val params = function.parameterList()?.IDENTIFIER()?.map { it.text } ?: emptyList()
+        if (params.size != args.size) {
+            throw RuntimeException("Function '$name' expects ${params.size} arguments, got ${args.size}")
+        }
+
         callDepth++
+        symbolTable.pushScope()
         try {
-            val params = function.parameterList()?.IDENTIFIER() ?: emptyList()
-            if (params.size != args.size) {
-                throw RuntimeException("Function '$name' expects ${params.size} arguments, got ${args.size}")
+            params.forEachIndexed { index, paramName -> symbolTable.setVariable(paramName, args[index]) }
+            for (statement in function.statement()) {
+                visit(statement)
             }
-
-            val oldValues = mutableMapOf<String, Any?>()
-            for (i in params.indices) {
-                val paramName = params[i].text
-                if (symbolTable.hasVariable(paramName)) {
-                    oldValues[paramName] = symbolTable.getVariable(paramName)
-                }
-                symbolTable.setVariable(paramName, args[i])
-            }
-
-            for (stmt in function.statement()) {
-                visit(stmt)
-            }
-
-            for (i in params.indices) {
-                val paramName = params[i].text
-                if (oldValues.containsKey(paramName)) {
-                    symbolTable.setVariable(paramName, oldValues[paramName])
-                } else {
-                    symbolTable.removeVariable(paramName)
-                }
-            }
-
             return null
         } catch (e: ReturnValue) {
-            val retParams = function.parameterList()?.IDENTIFIER() ?: emptyList()
-            for (i in retParams.indices) {
-                val paramName = retParams[i].text
-                symbolTable.removeVariable(paramName)
-            }
             return e.value
         } finally {
+            symbolTable.popScope()
             callDepth--
         }
     }
@@ -237,6 +355,10 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
         return when (name) {
             "loadEnv" -> loadEnv(args)
             "env" -> readEnv(args)
+            "AI_API_URL" -> ai.setUrl(args)
+            "AI_MODEL" -> ai.setModel(args)
+            "AI_API_KEY" -> ai.setKey(args)
+            "prompt" -> ai.prompt(args)
             else -> throw RuntimeException("Function '$name' not found")
         }
     }
@@ -276,7 +398,7 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
 
     override fun visitPrimaryExpression(ctx: DMLParser.PrimaryExpressionContext): Any? {
         if (ctx.STRING() != null) {
-            return ctx.STRING().text.removeSurrounding("\"").removeSurrounding("'")
+            return stringValue(ctx.STRING().symbol)
         }
         if (ctx.NUMBER() != null) {
             val numText = ctx.NUMBER().text
@@ -288,14 +410,21 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
         if (ctx.DURATION() != null) {
             return parseDuration(ctx.DURATION().text)
         }
+        if (ctx.DATE_OFFSET() != null) {
+            return Dates.parseOffset(ctx.DATE_OFFSET().text)
+        }
         if (ctx.IDENTIFIER() != null) {
             val name = ctx.IDENTIFIER().text
             
-            if (ctx.argumentList() != null) {
-                val args = ctx.argumentList().expression().map { visit(it) }
+            val isCall = ctx.childCount > 1
+            if (isCall) {
+                val args = ctx.argumentList()?.expression()?.map { visit(it) } ?: emptyList()
                 return callFunction(name, args)
             }
-            
+
+            if (isUndefinedVariableDefaultDeclared && !symbolTable.hasVariable(name)) {
+                return undefinedVariableDefault
+            }
             return symbolTable.getVariable(name)
         }
         if (ctx.listExpression() != null) {
@@ -309,6 +438,22 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
         }
     
         return if (ctx.expression() != null) visit(ctx.expression()) else super.visitPrimaryExpression(ctx)
+    }
+
+    private fun stringValue(token: Token): String {
+        val body = token.text.removeSurrounding("\"").removeSurrounding("'")
+        if (!token.text.startsWith("\"") || !StringInterpolation.containsInterpolation(body)) {
+            return body
+        }
+        val parts = stringTemplates.getOrPut(token) {
+            StringInterpolation.parse(body, token.line, token.charPositionInLine + 2)
+        }
+        return parts.joinToString("") { part ->
+            when (part) {
+                is TemplatePart.Text -> part.value
+                is TemplatePart.Embedded -> visit(part.expression).toString()
+            }
+        }
     }
 
     private fun validateTypeMatch(declaredType: String, value: Any?, name: String) {
@@ -408,6 +553,7 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
                             result.toInt() + right.toInt()
                         }
                     }
+                    Dates.handlesAddition(result, right) -> Dates.add(result, right)
                     result is String || right is String -> result.toString() + right.toString()
                     else -> error("Invalid addition: $result + $right")
                 }
@@ -419,6 +565,7 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
                             result.toInt() - right.toInt()
                         }
                     }
+                    Dates.handlesSubtraction(result, right) -> Dates.subtract(result, right)
                     else -> error("Invalid subtraction: $result - $right")
                 }
                 else -> error("Unknown operator: $operator")
@@ -429,17 +576,55 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
         return result
     }
 
+    override fun visitCoalesceExpression(ctx: DMLParser.CoalesceExpressionContext): Any? {
+        val operands = ctx.additionExpression()
+        for (operand in operands.dropLast(1)) {
+            valueOrMissing(operand)?.let { return it }
+        }
+        return visit(operands.last())
+    }
+
+    private fun valueOrMissing(ctx: ParserRuleContext): Any? =
+        if (undeclaredName(ctx) != null) null else visit(ctx)
+
+    private fun undeclaredName(ctx: ParserRuleContext): String? {
+        var node = ctx
+        while (node !is DMLParser.PrimaryExpressionContext || node.expression() != null) {
+            node = (node as? DMLParser.PrimaryExpressionContext)?.expression()
+                ?: node.takeIf { it.childCount == 1 }?.getChild(0) as? ParserRuleContext
+                ?: return null
+        }
+        val name = node.IDENTIFIER()?.text ?: return null
+        return name.takeIf { node.childCount == 1 && !symbolTable.hasVariable(it) }
+    }
+
     override fun visitPropertyAccessExpression(ctx: DMLParser.PropertyAccessExpressionContext): Any? {
-        var result = visit(ctx.primaryExpression())
-        for (id in ctx.IDENTIFIER()) {
-            if (result is Map<*, *>) {
-                result = result[id.text] ?: error("Field ${id.text} does not exist in map $result")
-            } else {
-                error("Cannot access field ${id.text} because $result is not a map")
-            }
+        val fields = ctx.IDENTIFIER()
+        val isSafeStep = fields.indices.map { ctx.getChild(2 * it + 1).text == "?." }
+        var result = if (isSafeStep.firstOrNull() == true) {
+            valueOrMissing(ctx.primaryExpression())
+        } else {
+            visit(ctx.primaryExpression())
+        }
+        for ((index, id) in fields.withIndex()) {
+            result = if (isSafeStep[index]) safeField(result, id.text) else field(result, id.text)
         }
         return result
     }
+
+    private fun field(value: Any?, name: String): Any? =
+        if (value is Map<*, *>) {
+            value[name] ?: error("Field $name does not exist in map $value")
+        } else {
+            error("Cannot access field $name because $value is not a map")
+        }
+
+    private fun safeField(value: Any?, name: String): Any? =
+        when (value) {
+            null -> null
+            is Map<*, *> -> value[name]
+            else -> error("Cannot access field $name with ?. because the value is ${typeNameOf(value)}, not a map")
+        }
 
     override fun visitListExpression(ctx: DMLParser.ListExpressionContext): List<Any> {
         return ctx.expression()?.map { visit(it) ?: "null" } ?: emptyList()
@@ -456,39 +641,23 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
     }
 
     override fun visitNowFunction(ctx: DMLParser.NowFunctionContext): Any {
-        val offsetArg = ctx.STRING()?.text?.removeSurrounding("\"")?.removeSurrounding("'")
-        var result = java.time.LocalDateTime.now()
-    
-        if (offsetArg != null) {
-            val match = """([+-]\d+)([dhm])""".toRegex().matchEntire(offsetArg)
-                ?: error("Invalid offset format in now(). Use e.g. now(\"+1d\")")
-    
-            val (amountStr, unit) = match.destructured
-            val amount = amountStr.toInt()
-    
-            result = when (unit) {
-                "d" -> result.plusDays(amount.toLong())
-                "h" -> result.plusHours(amount.toLong())
-                "m" -> result.plusMinutes(amount.toLong())
-                else -> error("Unsupported unit '$unit'")
-            }
-        }
-        return result
+        val argument = ctx.STRING()?.text?.removeSurrounding("\"")?.removeSurrounding("'")
+        return Dates.now(clock, argument)
     }
 
     override fun visitExpression(ctx: DMLParser.ExpressionContext): Any? {
-        return visit(ctx.comparisonExpression())
+        return visit(ctx.orExpression())
     }
 
     override fun visitComparisonExpression(ctx: DMLParser.ComparisonExpressionContext): Any? {
-        var result = visit(ctx.additionExpression(0))
-        
+        var result = visit(ctx.coalesceExpression(0))
+
         val opNode = ctx.COMPARISON_OPERATOR()
         if (opNode == null) {
             return result
         }
 
-        val right = visit(ctx.additionExpression(1))
+        val right = visit(ctx.coalesceExpression(1))
         val operator = opNode.text
 
         return when (operator) {
@@ -507,7 +676,7 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
     }
 
     override fun visitMultiplicationExpression(ctx: DMLParser.MultiplicationExpressionContext): Any? {
-        val expressions = ctx.propertyAccessExpression()
+        val expressions = ctx.unaryExpression()
         var result = visit(expressions[0])
         
         var opIndex = 0
@@ -599,10 +768,9 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
         val lexer = DMLLexer(CharStreams.fromString(content))
         val tokens = CommonTokenStream(lexer)
         val parser = DMLParser(tokens)
-        val tree = parser.file()
 
         try {
-            visit(tree)
+            visit(parser.file())
         } catch (e: StackOverflowError) {
             throw RuntimeException("Stack overflow — expression nesting too deep or infinite recursion in file ${file.name}", e)
         }
@@ -711,9 +879,12 @@ class DMLExecutor(private val symbolTable: SymbolTable) : DMLBaseVisitor<Any?>()
             ctx.assertStatement() != null -> visitAssertStatement(ctx.assertStatement())
             ctx.timezoneDeclaration() != null -> visitTimezoneDeclaration(ctx.timezoneDeclaration())
             ctx.durationDeclaration() != null -> visitDurationDeclaration(ctx.durationDeclaration())
+            ctx.defaultDeclaration() != null -> visitDefaultDeclaration(ctx.defaultDeclaration())
+            ctx.ifStatement() != null -> visitIfStatement(ctx.ifStatement())
+            ctx.forStatement() != null -> visitForStatement(ctx.forStatement())
             else -> null
         }
     }
 }
 
-class ReturnValue(val value: Any?) : Exception()
+class ReturnValue(val value: Any?) : RuntimeException(null, null, false, false)

@@ -1,0 +1,4 @@
+services = [web, api]
+urls = [https://web.example.com][https://api.example.com]
+ports = {web=80, api=8080}
+last = api=8080

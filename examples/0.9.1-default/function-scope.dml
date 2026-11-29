@@ -1,0 +1,6 @@
+default = "?";
+string app = "tree";
+function describe(name) {
+    return name + "/" + app + "/" + missing;
+}
+string result = describe("Ala");

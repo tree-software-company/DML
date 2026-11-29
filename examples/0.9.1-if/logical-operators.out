@@ -1,0 +1,11 @@
+andTrue = true
+andFalse = false
+orTrue = true
+orFalse = false
+notTrue = false
+doubleNot = true
+andBeforeOr = true
+grouped = false
+comparisons = true
+negatedComparison = true
+chain = true

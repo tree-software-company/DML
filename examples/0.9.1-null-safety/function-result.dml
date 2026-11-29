@@ -1,0 +1,15 @@
+function nothing() {
+    return;
+}
+function settings() {
+    return { "port": 8080 };
+}
+function describe(user) {
+    return user?.name ?? "guest";
+}
+string value = nothing() ?? "fallback";
+number port = settings()?.port ?? 80;
+number timeout = settings()?.timeout ?? 30;
+string missingName = nothing()?.name;
+string known = describe({ "name": "Ala" });
+string unknown = describe(nobody);

@@ -1,0 +1,4 @@
+title = Hello
+age = 30
+numbers = [1, 2, 3]
+user = {name=Szymon, email=example@example.com}

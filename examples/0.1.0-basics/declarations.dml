@@ -1,0 +1,4 @@
+string title = "Hello";
+number age = 30;
+list numbers = [1, 2, 3];
+map user = { "name": "Szymon", "email": "example@example.com" };

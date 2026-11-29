@@ -1,0 +1,6 @@
+big = false
+on = true
+sum = 3
+inside = 3
+greeting = Hello, guest
+joined = Hello, null

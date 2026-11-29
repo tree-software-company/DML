@@ -1,0 +1,4 @@
+number age = 27;
+assert age > 0;
+assert "a" != "";
+string after = "ok";

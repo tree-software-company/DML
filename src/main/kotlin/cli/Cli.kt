@@ -2,9 +2,15 @@ package cli
 
 import interpreter.DMLExecutor
 import interpreter.DMLInterpreter
+import interpreter.HttpAiTransport
+import interpreter.SymbolTable
 import java.io.File
 
 class Cli {
+    companion object {
+        const val ALLOW_AI_FLAG = "--allow-ai"
+    }
+
     private class ModeArguments(val args: Array<String>, val mode: String?)
 
     private fun extractMode(rawArgs: Array<String>): ModeArguments? {
@@ -39,8 +45,9 @@ class Cli {
         return ModeArguments(remaining.toTypedArray(), mode)
     }
 
-    private fun newExecutor(mode: String?): DMLExecutor {
-        val executor = DMLExecutor()
+    private fun newExecutor(mode: String?, allowAi: Boolean): DMLExecutor {
+        val aiTransport = if (allowAi) HttpAiTransport() else null
+        val executor = DMLExecutor(SymbolTable(), aiTransport = aiTransport)
         if (mode != null) {
             executor.selectMode(mode)
         }
@@ -48,7 +55,8 @@ class Cli {
     }
 
     fun run(rawArgs: Array<String>) {
-        val parsed = extractMode(rawArgs) ?: return
+        val allowAi = ALLOW_AI_FLAG in rawArgs
+        val parsed = extractMode(rawArgs.filter { it != ALLOW_AI_FLAG }.toTypedArray()) ?: return
         val args = parsed.args
         val mode = parsed.mode
 
@@ -63,7 +71,7 @@ class Cli {
         }
 
         if (args[0] in listOf("-v", "--version", "version")) {
-            println("DML version 0.8.1")
+            println("DML version 0.9.1")
             return
         }
 
@@ -106,6 +114,10 @@ class Cli {
             println("Error: --mode works only when running a .dml file")
             return
         }
+        if (allowAi && convertsToDml) {
+            println("Error: $ALLOW_AI_FLAG works only when running a .dml file")
+            return
+        }
 
         val file = File(filePath)
         if (!file.exists()) {
@@ -115,7 +127,7 @@ class Cli {
 
         try {
             if (isWrite) {
-                val executor = newExecutor(mode)
+                val executor = newExecutor(mode, allowAi)
                 executor.executeFile(file)
                 when (format.lowercase()) {
                     "xml" -> printXml(executor.getSymbolTable())
@@ -149,7 +161,7 @@ class Cli {
                         map.forEach { (key, value) -> println("$key = $value") }
                     }
                     "text", "dml" -> {
-                        val executor = newExecutor(mode)
+                        val executor = newExecutor(mode, allowAi)
                         executor.executeFile(file)
                         executor.getSymbolTable().forEach { (key, value) ->
                             println("$key = $value")
@@ -190,6 +202,7 @@ class Cli {
           -e '<expression>' <file> - Add DML expression to file
           -n <file>                - Create a new DML file with a template
           --mode <name>, -m <name> - Run the mode <name> blocks when executing a .dml file
+          --allow-ai               - Let prompt() send requests to the AI server set with AI_API_URL
           -h, --help               - Show this help
           -v, --version            - Show lang version
           -u, update               - Update DML via Homebrew
@@ -371,6 +384,7 @@ fun printHelp() {
           -e '<expression>' <file> - Add DML expression to file
           -n <file>                - Create a new DML file with a template
           --mode <name>, -m <name> - Run the mode <name> blocks when executing a .dml file
+          --allow-ai               - Let prompt() send requests to the AI server set with AI_API_URL
           -h, --help               - Show this help
           -v, --version            - Show lang version
           -u, update               - Update DML via Homebrew

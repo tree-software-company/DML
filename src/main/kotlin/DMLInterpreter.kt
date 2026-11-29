@@ -114,7 +114,7 @@ class DMLInterpreter : DMLBaseVisitor<Any?>() {
     fun buildDmlString(map: Map<String, Any?>, indent: String = ""): String {
         return map.entries.joinToString("\n") { (key, value) ->
             when (value) {
-                is String -> "$indent" + "string $key = \"${value.replace("\"", "\\\"")}\";"
+                is String -> "$indent" + "string $key = ${dmlStringLiteral(value)};"
                 is Int, is Double -> "$indent" + "number $key = $value;"
                 is Boolean -> "$indent" + "boolean $key = $value;"
                 is List<*> -> {
@@ -130,7 +130,7 @@ class DMLInterpreter : DMLBaseVisitor<Any?>() {
                     }
                     "$indent" + "map $key = {\n$entries\n$indent};"
                 }
-                else -> "$indent" + "string $key = \"${value.toString()}\";"
+                else -> "$indent" + "string $key = ${dmlStringLiteral(value.toString())};"
             }
         }
     }    
@@ -138,7 +138,7 @@ class DMLInterpreter : DMLBaseVisitor<Any?>() {
     private fun formatLiteral(value: Any?, indent: String = ""): String {
         return when (value) {
             null -> "null"
-            is String -> "\"${value.replace("\"", "\\\"")}\""
+            is String -> dmlStringLiteral(value)
             is Number, is Boolean -> value.toString()
             is Map<*, *> -> {
                 val nestedIndent = indent + "  "
@@ -153,9 +153,12 @@ class DMLInterpreter : DMLBaseVisitor<Any?>() {
                 val formatted = value.joinToString(", ") { formatLiteral(it, indent) }
                 "[$formatted]"
             }
-            else -> "\"${value.toString()}\""
+            else -> dmlStringLiteral(value.toString())
         }
-    } 
+    }
+
+    private fun dmlStringLiteral(text: String): String =
+        "\"" + text.replace("\"", "\\\"").replace("\${", "\\\${") + "\""
     
     fun toXml(map: Map<String, Any?>): String {
         val sb = StringBuilder()

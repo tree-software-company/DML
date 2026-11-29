@@ -1,0 +1,3 @@
+user = {name=Szymon, address={city=Krakow}}
+city = Krakow
+message = Welcome, Szymon

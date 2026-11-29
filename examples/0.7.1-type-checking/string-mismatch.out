@@ -1,0 +1,1 @@
+Error: Type mismatch: variable 'name' declared as 'string' but assigned value of type Int

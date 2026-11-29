@@ -1,0 +1,11 @@
+string env = "prod";
+string region = "eu";
+
+if (env == "prod") {
+    if (region == "eu") {
+        string db = "eu.prod.db";
+    } else {
+        string db = "us.prod.db";
+    }
+    boolean monitored = true;
+}

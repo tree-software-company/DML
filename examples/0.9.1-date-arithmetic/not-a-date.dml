@@ -1,0 +1,1 @@
+string word = "hello"; var bad = word - 7d;

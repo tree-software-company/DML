@@ -1,0 +1,5 @@
+string public_name = "Szymon";
+number public_age = 27;
+private string secret_password = "hunter2";
+private number internal_counter = 42;
+string public_city = "Warszawa";

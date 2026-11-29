@@ -1,0 +1,4 @@
+web -> 80
+api -> 8080
+ports = {web=80, api=8080}
+total = 8160

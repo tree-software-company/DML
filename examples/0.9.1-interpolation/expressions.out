@@ -1,0 +1,13 @@
+port = 8080
+tags = [web, api]
+limits = {cpu=2}
+start = 2024-01-01
+call = Hello, Ala!
+check = public: true
+ratio = 3.0
+listed = tags: [web, api]
+mapped = limits: {cpu=2}
+field = cpu: 2
+nextMonth = 2024-02-01
+week = every P7D
+braces = 1

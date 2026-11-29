@@ -1,0 +1,7 @@
+name = Ala
+count = 3
+ratio = 1.5
+items = [1, 2]
+user = {name=Ala}
+on = true
+checked = all equal

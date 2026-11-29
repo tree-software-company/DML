@@ -1,0 +1,12 @@
+boolean enabled = true;
+
+if (enabled) {
+    string host = "api.tree";
+    private string token = "secret";
+}
+
+if (!enabled) {
+    string skipped = "never";
+}
+
+string endpoint = "https://" + host;

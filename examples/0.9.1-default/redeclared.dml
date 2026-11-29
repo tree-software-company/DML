@@ -1,0 +1,4 @@
+default = "first";
+string a = missing;
+default = "second";
+string b = missing;

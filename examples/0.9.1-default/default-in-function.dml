@@ -1,0 +1,4 @@
+function f() {
+    default = "x";
+    return 1;
+}

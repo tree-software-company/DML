@@ -1,0 +1,7 @@
+mode dev {
+    default = "dev-missing";
+}
+mode prod {
+    default = "prod-missing";
+}
+string db = host;

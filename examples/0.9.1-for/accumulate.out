@@ -1,0 +1,3 @@
+names = [Ala, Ola, Ela]
+count = 3
+joined = Ala, Ola, Ela

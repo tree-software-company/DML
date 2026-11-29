@@ -1,0 +1,12 @@
+string name = "Ala";
+
+function greet(name) {
+    return "Hello, " + name;
+}
+
+function appName() {
+    return "tree";
+}
+
+string message = greet("Szymon");
+string app = appName();

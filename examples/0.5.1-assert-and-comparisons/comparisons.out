@@ -1,0 +1,7 @@
+gt = true
+ge = false
+lt = true
+le = true
+eq = true
+ne = true
+textOrder = true

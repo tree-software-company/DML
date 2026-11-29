@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<dml>
+  <name>Ala</name>
+  <age>3</age>
+  <tags><item>1</item><item>2</item></tags>
+  <user><city>Krakow</city></user>
+</dml>

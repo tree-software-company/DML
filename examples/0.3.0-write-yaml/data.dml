@@ -1,0 +1,5 @@
+string name = "Ala";
+number age = 3;
+number ratio = 1.5;
+list tags = [1, 2];
+map user = { "city": "Krakow" };

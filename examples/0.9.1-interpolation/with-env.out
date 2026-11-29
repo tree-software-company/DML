@@ -1,0 +1,2 @@
+dbUrl = postgresql://admin@db.local:5432/app
+fromFile = ${DB_HOST}

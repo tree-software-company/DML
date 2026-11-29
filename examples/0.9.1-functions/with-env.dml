@@ -1,0 +1,3 @@
+loadEnv("app.env");
+function address(host, port) { return host + ":" + port; }
+string db = address(env("DB_HOST"), env("DB_PORT"));

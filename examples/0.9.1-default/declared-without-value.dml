@@ -1,0 +1,3 @@
+default = "unknown";
+string name;
+string copy = name;

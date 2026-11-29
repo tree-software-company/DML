@@ -1,0 +1,17 @@
+{
+  "start": "2024-01-01",
+  "nextWeek": "2024-01-08",
+  "lastWeek": "2023-12-25",
+  "nextMonth": "2024-02-01",
+  "nextYear": "2025-01-01",
+  "sameAsNextWeek": "2024-01-08",
+  "meeting": "2024-01-01T09:00",
+  "later": "2024-01-01T10:30",
+  "earlier": "2024-01-01T07:00",
+  "tomorrow": "2024-01-02T09:00",
+  "opening": "08:00",
+  "closing": "18:00",
+  "lastCall": "17:59:30",
+  "days": 7,
+  "length": "PT1H30M"
+}

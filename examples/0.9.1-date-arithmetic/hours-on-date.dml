@@ -1,0 +1,1 @@
+date day = "2024-01-01"; date bad = day + 2h;

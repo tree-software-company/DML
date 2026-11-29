@@ -1,0 +1,1 @@
+boolean both = true && 1;

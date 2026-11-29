@@ -1,0 +1,8 @@
+map config = { "db": { "host": "db.local", "user": "admin" }, "debug": true };
+string host = config?.db?.host;
+string password = config?.db?.password;
+string region = settings?.cloud?.region;
+number port = config?.db?.port ?? 5432;
+string zone = config?.cloud?.zone ?? "eu-central-1";
+boolean debug = config?.debug ?? false;
+string address = "${config?.db?.host ?? 'localhost'}:${config?.db?.port ?? 5432}";

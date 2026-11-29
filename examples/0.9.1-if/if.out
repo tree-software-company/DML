@@ -1,0 +1,4 @@
+env = prod
+replicas = 3
+db = prod.db.server
+debug = false

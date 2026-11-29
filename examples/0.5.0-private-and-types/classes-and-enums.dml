@@ -1,0 +1,5 @@
+class User { string name; number age; }
+User admin { name = "Ala"; age = 3; }
+admin.name = "Ola";
+enum Color { RED, GREEN }
+string after = "ok";

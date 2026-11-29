@@ -1,0 +1,7 @@
+string name;
+string shown = name ?? "anonymous";
+string first = missing ?? alsoMissing ?? "third";
+string second = missing ?? "second" ?? "third";
+boolean off = false ?? true;
+number zero = 0 ?? 5;
+string empty = '' ?? "x";

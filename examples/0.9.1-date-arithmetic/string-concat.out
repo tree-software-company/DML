@@ -1,0 +1,6 @@
+start = 2024-01-01
+due = 2024-01-15
+label = Due: 2024-01-15
+every = Every P7D
+week = P14D
+minutes = PT1H30M
